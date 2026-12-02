@@ -1,9 +1,82 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_wellness/core/api_client/client/api_client.dart';
 import 'package:my_wellness/core/api_client/endpoints/api_endpoints.dart';
+import 'package:my_wellness/features/assessments/data/datasources/assessments_remote_datasource.dart';
 import 'package:my_wellness/features/assessments/data/models/assessment_definition_model.dart';
 import 'package:my_wellness/features/assessments/domain/entities/assessment_summary.dart';
 
+class _ReferralApi implements ApiClient {
+  final reads = <String>[];
+
+  @override
+  Future<T> get<T>({
+    required String url,
+    Map<String, dynamic>? query,
+    Options? options,
+  }) async {
+    reads.add(url);
+    expect(options?.headers?['requiresToken'], isTrue);
+    return <dynamic>[
+          {'id': 'other', 'session': 'another-session'},
+          {
+            'id': 'matching',
+            'session': 'current',
+            'source_type': 'assessment',
+            'escalation_category': 'routine',
+            'status': 'generated',
+          },
+        ]
+        as T;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('Unexpected API call: ${invocation.memberName}');
+}
+
 void main() {
+  test('workplace assessments require a non-blank profile occupation', () {
+    const chapter = AssessmentSummary(
+      slug: 'corporate-wellbeing-2',
+      category: '',
+      title: 'Session 2',
+      shortTitle: 'Session 2',
+      tagline: '',
+    );
+    const workCheck = AssessmentSummary(
+      slug: 'work-check',
+      category: 'Workplace wellbeing',
+      title: 'Work check',
+      shortTitle: 'Work check',
+      tagline: '',
+    );
+    const generic = AssessmentSummary(
+      slug: 'stress',
+      category: 'Mental health',
+      title: 'Stress',
+      shortTitle: 'Stress',
+      tagline: '',
+    );
+
+    for (final item in [chapter, workCheck]) {
+      expect(item.isVisibleForOccupation(null), isFalse);
+      expect(item.isVisibleForOccupation(''), isFalse);
+      expect(item.isVisibleForOccupation('  '), isFalse);
+      expect(item.isVisibleForOccupation(' Nurse '), isTrue);
+    }
+    expect(generic.isVisibleForOccupation(null), isTrue);
+  });
+
+  test('result loading only reads referrals and matches the session', () async {
+    final api = _ReferralApi();
+    final remote = AssessmentsRemoteDataSourceImpl(api);
+
+    expect((await remote.getReferralForSession('current'))?.id, 'matching');
+    expect(await remote.getReferralForSession('missing'), isNull);
+    expect(api.reads, [ApiEndpoints.referralsMine, ApiEndpoints.referralsMine]);
+  });
+
   group('assessment definition contract', () {
     test('catalogue honours dependent variants and gender exclusions', () {
       const parent = AssessmentSummary(

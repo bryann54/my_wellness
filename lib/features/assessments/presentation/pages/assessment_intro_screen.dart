@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,6 +9,7 @@ import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/app_primary_button.dart';
 import 'package:my_wellness/features/assessments/domain/entities/assessment_session.dart';
 import 'package:my_wellness/features/assessments/presentation/bloc/assessments_bloc.dart';
+import 'package:my_wellness/features/assessments/presentation/pages/assessment_terminated_screen.dart';
 import 'package:my_wellness/features/assessments/presentation/widgets/assessment_toast_listener.dart';
 import 'package:my_wellness/features/assessments/presentation/widgets/cancer/cancer_pre_screening_gate.dart';
 import 'package:my_wellness/features/assessments/presentation/widgets/intro/before_you_begin.dart';
@@ -18,15 +21,25 @@ import 'package:my_wellness/features/assessments/presentation/widgets/assessment
 class AssessmentIntroScreen extends StatelessWidget {
   final String slug;
   final String? sessionId;
+  final bool retake;
 
-  const AssessmentIntroScreen({super.key, required this.slug, this.sessionId});
+  const AssessmentIntroScreen({
+    super.key,
+    required this.slug,
+    this.sessionId,
+    this.retake = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider.value(
       value: context.read<AssessmentsBloc>(),
       child: AssessmentToastListener(
-        child: _AssessmentIntroBody(slug: slug, sessionId: sessionId),
+        child: _AssessmentIntroBody(
+          slug: slug,
+          sessionId: sessionId,
+          retake: retake,
+        ),
       ),
     );
   }
@@ -35,8 +48,13 @@ class AssessmentIntroScreen extends StatelessWidget {
 class _AssessmentIntroBody extends StatefulWidget {
   final String slug;
   final String? sessionId;
+  final bool retake;
 
-  const _AssessmentIntroBody({required this.slug, this.sessionId});
+  const _AssessmentIntroBody({
+    required this.slug,
+    required this.sessionId,
+    required this.retake,
+  });
 
   @override
   State<_AssessmentIntroBody> createState() => _AssessmentIntroBodyState();
@@ -44,6 +62,8 @@ class _AssessmentIntroBody extends StatefulWidget {
 
 class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
   bool _navigatedToComplete = false;
+  bool _requested = false;
+  Timer? _paymentPoll;
 
   @override
   void initState() {
@@ -51,6 +71,7 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final bloc = context.read<AssessmentsBloc>();
+      setState(() => _requested = true);
       if (widget.sessionId != null) {
         bloc.add(
           ResumeAssessmentsEvent(
@@ -59,9 +80,23 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
           ),
         );
       } else {
-        bloc.add(StartAssessmentsEvent(widget.slug));
+        bloc.add(StartAssessmentsEvent(widget.slug, retake: widget.retake));
       }
+      _paymentPoll = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (!bloc.isClosed &&
+            bloc.state.session?.assessmentSlug == widget.slug &&
+            bloc.state.session?.status ==
+                AssessmentSessionStatus.awaitingPayment) {
+          bloc.add(RefreshAssessmentPaymentEvent(widget.slug));
+        }
+      });
     });
+  }
+
+  @override
+  void dispose() {
+    _paymentPoll?.cancel();
+    super.dispose();
   }
 
   void _scheduleCompleteRedirect() {
@@ -78,6 +113,12 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
     final state = context.watch<AssessmentsBloc>().state;
     final def = state.definition;
 
+    if (!_requested ||
+        state.status == AssessmentStatus.loading ||
+        state.status == AssessmentStatus.initial) {
+      return const Scaffold(body: SafeArea(child: AssessmentIntroSkeleton()));
+    }
+
     // Completed session — skip the intro entirely.
     if (state.session?.status == AssessmentSessionStatus.completed ||
         state.status == AssessmentStatus.completed) {
@@ -85,24 +126,55 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
       return const Scaffold(body: SizedBox.shrink());
     }
 
-    if (def == null ||
-        state.status == AssessmentStatus.loading ||
-        state.status == AssessmentStatus.initial) {
+    if (state.status == AssessmentStatus.error) {
+      final blockingSlug = state.blockingSlug;
+      return Scaffold(
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              if (blockingSlug != null)
+                Text(
+                  AppLocalizations.t(
+                    context,
+                    'assessment.otherAssessmentTitle',
+                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              Text(
+                state.errorMessage ??
+                    AppLocalizations.getString(
+                      context,
+                      'assessment.loadFailed',
+                    ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (blockingSlug != null)
+                AppPrimaryButton(
+                  onPressed: () => context.router.replace(
+                    AssessmentIntroRoute(slug: blockingSlug),
+                  ),
+                  label: AppLocalizations.t(context, 'assessment.resumeOther'),
+                ),
+              TextButton(
+                onPressed: () => context.router.maybePop(),
+                child: Text(
+                  AppLocalizations.t(context, 'assessment.backToAssessments'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (def == null) {
       return const Scaffold(body: SafeArea(child: AssessmentIntroSkeleton()));
     }
 
-    if (state.status == AssessmentStatus.error) {
-      return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Text(
-              state.errorMessage ??
-                  AppLocalizations.getString(context, 'assessment.loadFailed'),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
+    if (state.terminated) {
+      return AssessmentTerminatedRouteView(
+        reference: state.terminationReference,
       );
     }
 
@@ -119,9 +191,10 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
     }
 
     final showPlainIntro =
-        session != null &&
-        (session.status == AssessmentSessionStatus.awaitingPayment ||
-            session.status == AssessmentSessionStatus.awaitingCall);
+        state.canStart?.isChapterLocked == true ||
+        (session != null &&
+            (session.status == AssessmentSessionStatus.awaitingPayment ||
+                session.status == AssessmentSessionStatus.awaitingCall));
 
     if (showPlainIntro) {
       return PlainIntroCard(

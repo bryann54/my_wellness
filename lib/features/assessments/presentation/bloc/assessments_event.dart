@@ -23,7 +23,15 @@ class SearchAssessmentsEvent extends AssessmentsEvent {
 
 class StartAssessmentsEvent extends AssessmentsEvent {
   final String slug;
-  const StartAssessmentsEvent(this.slug);
+  final bool retake;
+  const StartAssessmentsEvent(this.slug, {this.retake = false});
+  @override
+  List<Object?> get props => [slug, retake];
+}
+
+class RefreshAssessmentPaymentEvent extends AssessmentsEvent {
+  final String slug;
+  const RefreshAssessmentPaymentEvent(this.slug);
   @override
   List<Object?> get props => [slug];
 }

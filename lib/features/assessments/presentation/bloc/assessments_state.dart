@@ -25,6 +25,7 @@ class AssessmentsState extends Equatable {
   final bool terminated;
   final String? terminationReference;
   final String? errorMessage;
+  final String? blockingSlug;
 
   final ToastType? toastType;
   final String? toastMessage;
@@ -54,6 +55,7 @@ class AssessmentsState extends Equatable {
     this.terminated = false,
     this.terminationReference,
     this.errorMessage,
+    this.blockingSlug,
     this.toastType,
     this.toastMessage,
     this.toastNonce = 0,
@@ -88,6 +90,7 @@ class AssessmentsState extends Equatable {
     bool? terminated,
     String? terminationReference,
     String? errorMessage,
+    String? blockingSlug,
     ToastType? toastType,
     String? toastMessage,
     int? toastNonce,
@@ -96,6 +99,7 @@ class AssessmentsState extends Equatable {
     bool clearBmiPreview = false,
     bool clearBmiPreviewInputKey = false,
     bool clearSession = false,
+    bool clearScore = false,
     bool? alreadyCompleted,
     bool? completionHandled,
     bool? reportDownloading,
@@ -114,7 +118,7 @@ class AssessmentsState extends Equatable {
       session: clearSession ? null : (session ?? this.session),
       canStart: canStart ?? this.canStart,
       answers: answers ?? this.answers,
-      score: score ?? this.score,
+      score: clearScore ? null : (score ?? this.score),
       referral: clearReferral ? null : (referral ?? this.referral),
       bmiPreview: clearBmiPreview ? null : (bmiPreview ?? this.bmiPreview),
       bmiPreviewLoading: bmiPreviewLoading ?? this.bmiPreviewLoading,
@@ -124,6 +128,7 @@ class AssessmentsState extends Equatable {
       terminated: terminated ?? this.terminated,
       terminationReference: terminationReference ?? this.terminationReference,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      blockingSlug: clearError ? null : (blockingSlug ?? this.blockingSlug),
       toastType: clearToast ? null : (toastType ?? this.toastType),
       toastMessage: clearToast ? null : (toastMessage ?? this.toastMessage),
       toastNonce: clearToast ? 0 : (toastNonce ?? this.toastNonce),
@@ -154,6 +159,7 @@ class AssessmentsState extends Equatable {
     terminated,
     terminationReference,
     errorMessage,
+    blockingSlug,
     toastType,
     toastMessage,
     toastNonce,

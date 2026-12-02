@@ -1,12 +1,12 @@
 # Vitals, Medications & Appointments
 
 <!-- guide-header:start -->
-> **Guide set `2026-11-16.b9b79a`.** Every file in this guide carries this same line.
->
+> **Guide set `2026-11-25.94ebcc`.** Every file in this guide carries this same line.
+> 
 > **Related files you need open with this one:** `README.md` (shared conventions), `account-and-profile.md`, `assessments.md`, `bookings-and-consultations.md`, `payments-and-packages.md`, `push-notifications.md`
 >
 > **AI agents, before building anything from this file:** check that you have each related
-> file and that its guide-set line reads exactly `2026-11-16.b9b79a`. If a file is missing or its line
+> file and that its guide-set line reads exactly `2026-11-25.94ebcc`. If a file is missing or its line
 > differs, stop and ask the developer for the current copy, naming the files you need (or
 > fetch them: `GET /api/mobile-guide/<filename>/`, README "Fetching this guide itself, over
 > HTTP"). Never fill a gap from memory or an older copy. Anything the app already shows that
@@ -83,12 +83,10 @@ and every session sub-step, `POST /vitals/report/`,
 ignores the other access rules.
 
 ```
-402 { "detail": "A one-time payment unlocks day-to-day blood pressure/blood sugar logging. Buy the logging package, or a Basic/Plus/Pro wellness package, to continue.", "code": "vitals_access_required" }
+402 { "detail": "Blood pressure and blood sugar logging is part of the Monitoring package, paid monthly or yearly. Get it to continue.", "code": "vitals_access_required" }
 ```
 
-(That copy is stale. It still says "one-time", but the gate is now the
-expiring Monitoring access. Branch on `code`, and don't show `detail` as
-the paywall text.)
+Branch on `code`, not on `detail`.
 
 Reads are **not** gated: reading lists, monitoring-profile `GET`s,
 content, `summary`, and `report/email-prefill` all work without access.
@@ -1351,83 +1349,103 @@ It shows:
 Served under `/api/vitals/` too, but used by the Women's Health hub's
 **Period & Pain Tracker** page
 (https://staging.mywellnesshealth.co.ke/assessments/women-health/period-tracker), not the
-vitals pages. **Not gated by vitals access.** One record per user per
-calendar day, keyed by the date (no `id`):
+vitals pages. **Not gated by vitals access.** A day can hold **several
+records** (one per pain episode); each has its own `id` and `revision`:
 
 ```
-GET  /api/vitals/period-pain/?start=YYYY-MM-DD&end=YYYY-MM-DD   → 200 [ entry, ... ]  (both params required)
-PUT  /api/vitals/period-pain/<YYYY-MM-DD>/                      → 200 entry   (upsert)
-GET  /api/vitals/period-pain/report/months/                     → 200 { "months": [ { "month": "2026-10", "label": "October 2026", "period": "12 Oct 2026 – 31 Oct 2026" }, ... ] }
-POST /api/vitals/period-pain/report/  { "month": "2026-10" }    → 200 application/pdf (password-protected, X-Pdf-Password-Hint)
-GET  /api/vitals/report/email-prefill/                          → 200 { "email": "<address>|null" }   (the shared vitals prefill)
-POST /api/vitals/period-pain/report/email/  { "email": "...", "month": "2026-10" }  → 200 { "detail": "Report emailed." }  (report_email throttle)
+GET    /api/vitals/period-pain/?start=YYYY-MM-DD&end=YYYY-MM-DD   → 200 [ entry, ... ]  (both params required; every record, oldest first)
+POST   /api/vitals/period-pain/                                   → 201 entry   (adds a record; header Idempotency-Key, see below)
+GET    /api/vitals/period-pain/entries/<id>/                      → 200 entry
+PATCH  /api/vitals/period-pain/entries/<id>/                      → 200 entry   (edits that record; 409 on a stale revision)
+DELETE /api/vitals/period-pain/entries/<id>/                      → 204
+GET    /api/vitals/period-pain/report/months/                     → 200 { "months": [ { "month": "2026-10", "label": "October 2026", "period": "12 Oct 2026 – 31 Oct 2026" }, ... ] }
+POST   /api/vitals/period-pain/report/  { "month": "2026-10" }    → 200 application/pdf (password-protected, X-Pdf-Password-Hint)
+GET    /api/vitals/report/email-prefill/                          → 200 { "email": "<address>|null" }   (the shared vitals prefill)
+POST   /api/vitals/period-pain/report/email/  { "email": "...", "month": "2026-10" }  → 200 { "detail": "Report emailed." }  (report_email throttle)
 ```
 
-The page (**"MY WELLNESS HEALTH · WOMEN'S HEALTH"** / **"Period & Pain
-Tracker"**, "Understand your pain patterns.") follows MWH_Tracker.html
-(11 Nov 2026). It has a month calendar starting on Monday. Web loads just
-the shown month (`start` = the 1st, `end` = the last day). Period days are
-tinted pink, days with `pain_level > 0` get a purple dot, future days
-can't be picked, and you can't page past the current month. Changing month
-clears the selection ("Select a date to create or edit its daily record.").
-Picking a day opens its **"Daily record"** form, pre-filled from that day's
-entry if any.
+Every route is the signed-in user's own records only; another user's `id`
+is 404.
 
-`PUT` body. Web always sends every key,
-blank when not applicable:
-- `on_period` (bool, "Were you on your period?") and `pain_level` (0–10,
-  "How severe was your pain?") are always required. Pain can be any whole
-  number: a face for every number from 0 to 10 (0 🙂, 1 😌, 2 😐, 3 😕, 4 🙁, 5 😟, 6 😣, 7 😫, 8 😖, 9 😩, 10 😭; one row of 11,
-  or two rows on a narrow screen; the chosen face is pink) and a slider.
-  The label under it reads "Pain level: {n}/10 · {word}", where the word
-  is No pain (0), Mild (1–2), Moderate (3–4), Significant (5–6), Severe
-  (7–8) or Worst pain (9–10) — the same words as `pain_level_label`.
-- When `pain_level > 0`, you also need:
-  - `locations` ("Where did you feel the pain?"): ≥1 of
-    `central_lower_abdomen`, `left_lower_abdomen_pelvis`,
-    `right_lower_abdomen_pelvis`, `lower_back`, `deep_rectal_area`,
-    `bladder_area`, `other` (+ `other_location`). `buttocks_or_legs` is no
-    longer offered and a save with it is refused (400); entries saved
-    before 11 Nov 2026 can still contain it, so show its label from
-    `locations_labels`, and leave it unselected when editing.
-  - `qualities` ("How would you describe your pain?"): ≥1 of `cramping`,
-    `aching`, `shooting`, `stabbing`, `burning`, `pressure`.
-  - `spread` ("Did the pain spread somewhere else?"): `none`, `back`,
-    `leg`, `other` (+ `other_spread`).
-  - `impact` ("Did the pain affect your usual daily activities?"):
-    `none`, `little`, `some`, `much`.
-  - `took_painkillers` (bool, "Did you take any painkillers?"). If that's
-    `true`, you also need `medications` (1–10 non-empty names, "Medication
-    1", "Medication 2" … and "＋ Add another medication") and
-    `medication_relief` ("Did the medication relieve your pain?":
-    `complete`, `partial`, `none`, `not_noticed`).
-- With no pain, web shows "No pain recorded for this day. The
-  pain-specific questions below are not required." and sends
-  `locations: []`, `qualities: []`, `medications: []`, blank strings, and
-  `took_painkillers: null`.
-- **"Save my record"** stays disabled until the record is complete. Until
-  then web lists what's missing under "ⓘ Complete the remaining details to
-  save." (Period status · Pain severity · Pain location · Pain description
-  · Pain spreading · Daily activity impact · Pain medication · Medication
-  name · Medication relief). A save shows "✓ Daily record saved", "Period:
-  Yes · Pain: 7/10" and "The calendar and pain history have been
-  updated." until the record is edited again.
+The older date-keyed `GET/PUT/DELETE /api/vitals/period-pain/<YYYY-MM-DD>/`
+still works for apps built before 18 Nov 2026: GET and PUT act on the day's
+most recent record (PUT adds the first one if the day has none), DELETE
+removes all of that day's records. Don't use it in new code.
 
-The response echoes every field plus the date, display labels for the
-coded ones (`pain_level_label`, `locations_labels`, `qualities_labels`, …),
-and `created_at`/`updated_at`.
+How web does it: the page follows the approved November 2026 design (see
+it at https://staging.mywellnesshealth.co.ke/assessments/women-health/period-tracker).
+Web loads the shown month (`start` = the 1st, `end` = the last day). A
+calendar day shows the day's most recently saved record (pink = period,
+purple dot = pain above 0); future days can't be picked. The page opens on
+today with an empty form for a new record. Picking a day opens that day's
+most recent record for editing (an empty form if it has none); tapping a
+record in **"My pain history"** opens that record. After any successful
+save the form is empty again, ready for another record on the same day.
+
+**Saving a new record — `POST`.** Body: `date` ("YYYY-MM-DD", not in the
+future) plus the answers below. Send a header `Idempotency-Key: <random
+UUID>`, made once per new record and reused if you retry the same save:
+the retry returns the record already made (200, same `id`) instead of a
+second one. Disable the Save button while a save is in flight.
+
+**Editing a record — `PATCH .../entries/<id>/`.** Body: every answer again
+plus `revision` (the value you last read). The response has `revision` + 1.
+If someone changed it elsewhere first you get **409**:
+`{"detail": "This record was changed on another device. Reload it and try
+again.", "code": "revision_conflict", "current": entry}`. The date can't be
+changed.
+
+Answers (POST and PATCH; web always sends every key, blank when not
+applicable):
+- `on_period` (bool) and `pain_level` (integer 0–10) are always required.
+  Every whole number is stored exactly as chosen — never rounded. Web's
+  slider gives 1–10; a separate **"0 · No pain"** button gives 0. Six faces
+  marked 0, 2, 4, 6, 8, 10 set that number; an odd score highlights the
+  next even face lightly, but `pain_level` stays odd.
+  `pain_level_label` in the response is the word: No pain (0), Mild (1–2),
+  Moderate (3–4), Significant (5–6), Severe (7–8), Worst pain (9–10).
+- When `pain_level > 0`, these are required too (400 with the field name
+  otherwise):
+  - `locations`: ≥1 of `central_lower_abdomen`,
+    `left_lower_abdomen_pelvis`, `right_lower_abdomen_pelvis`,
+    `lower_back`, `deep_rectal_area`, `bladder_area`, `other` (then
+    `other_location` text is required). `buttocks_or_legs` is refused (400);
+    records saved before 11 Nov 2026 can still contain it, so show
+    `locations_labels`.
+  - `qualities`: ≥1 of `cramping`, `aching`, `shooting`, `stabbing`,
+    `burning`, `pressure`.
+  - `spread`: `none`, `back`, `leg`, `other` (then `other_spread` text is
+    required).
+  - `impact`: `none`, `little`, `some`, `much`.
+  - `took_painkillers` (bool). If `true`: `medications` (1–10 names, none
+    blank) and `medication_relief` (`complete`, `partial`, `none`,
+    `not_noticed`).
+- `pain_level: 0`: the server stores every pain field empty (`[]`, `""`,
+  `took_painkillers: null`) whatever you send. `took_painkillers: false`:
+  it stores `medications: []` and `medication_relief: ""`.
+
+Response (`entry`): `id`, `revision`, `date`, every answer, the display
+labels (`pain_level_label`, `locations_labels`, `qualities_labels`,
+`spread_label`, `impact_label`, `medication_relief_label`) and
+`created_at`/`updated_at`.
+
+Web, for reference: a successful save clears the form at once and stays on
+the same day, so another record can be added; the toast says "Record
+saved. Ready for another entry." A failed save keeps every answer. Missing
+answers are listed under "ⓘ Complete the remaining details to save.";
+Save stays tappable and marks every missing question red.
 
 **"My pain history"** (collapsible, "Review pain during and outside
-periods") lists the shown month's saved entries, newest first: the date
-("17 Oct 2026"), "During period" / "Outside period" · `qualities_labels`
-(or "No pain description"), and "{pain_level}/10". Tapping one opens that
-day. Empty: "No saved records for this month."
+periods") lists every record of the shown month, newest day first: the
+date ("17 Oct 2026"), "During period" / "Outside period" ·
+`qualities_labels` (or "No pain description"), and "{pain_level}/10".
+Empty: "No saved records for this month."
 
-**"My period & pain report"** ("Export saved entries for the displayed
-calendar month. Unsaved changes are not included."), in the site's report card ("KEEP YOUR
-REPORT" over the title, with "Download Report", "Email" and "Share"; see
-[`assessments.md`](./assessments.md), "6. PDF report"),
-covers the calendar month on screen: send it as `month` ("YYYY-MM"). A
+**"Your health report"** ("KEEP YOUR REPORT" over the title; "Save your
+result or share it with a healthcare professional."), with **Download**,
+**Email** and **Share** (the site's report card, see
+[`assessments.md`](./assessments.md), "6. PDF report"), covers the calendar
+month on screen and only saved records: send it as `month` ("YYYY-MM"). A
 month that hasn't started or comes before the first entry returns 400
 `{"month": [...]}`. Three buttons:
 - **Download** saves the PDF (`MWH_Period_Pain_YYYY_MM.pdf`) and says "4K
@@ -1451,9 +1469,11 @@ recorded, Period days with pain, Entries completed), the average pain on pain
 days, a daily pain graph (pink on period days; days without a pain score are
 gaps, never zero), the most frequent locations, descriptions, spread and daily
 impact, recorded pain medicine, an observed pattern, a summary and a
-disclaimer. The app just downloads and shows it; nothing in it is computed on
-the phone. `report/months/` still lists the months a report can cover, if
+disclaimer. A day with several records counts once, at its highest score
+(a period day if any record says so); locations, descriptions and medicines
+come from every record. The app just downloads and shows it; nothing in it
+is computed on the phone. `report/months/` still lists the months a report can cover, if
 you want a month picker.
 
 ---
-Last verified against the code on 2026-11-12.
+Last verified against the code on 2026-11-18.

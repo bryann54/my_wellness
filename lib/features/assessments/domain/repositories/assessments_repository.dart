@@ -53,7 +53,14 @@ abstract class AssessmentsRepository {
   Future<Either<Failure, List<AssessmentSummary>>> listAssessments();
   Future<Either<Failure, CanStartResult>> canStart(String slug);
   Future<Either<Failure, AssessmentDefinition>> getDefinition(String slug);
-  Future<Either<Failure, AssessmentSession>> startSession(String slug);
+  Future<Either<Failure, AssessmentSession>> startSession(
+    String slug, {
+    bool retake = false,
+  });
+  Future<Either<Failure, AssessmentSession>> alertNavigator(
+    String slug,
+    String sessionId,
+  );
   Future<Either<Failure, AssessmentSession>> submitCancerPreScreening(
     String slug,
     String sessionId, {
@@ -70,7 +77,7 @@ abstract class AssessmentsRepository {
     String sessionId, {
     required String questionKey,
     required int questionIndex,
-    required String answer,
+    required Object answer,
   });
   Future<Either<Failure, AssessmentScore>> getScore(
     String slug,

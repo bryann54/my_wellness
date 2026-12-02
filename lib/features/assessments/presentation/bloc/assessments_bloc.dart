@@ -1,10 +1,10 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:injectable/injectable.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'package:my_wellness/common/helpers/base_usecase.dart';
 import 'package:my_wellness/common/utils/functions.dart';
@@ -31,6 +31,7 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
   final CanStartAssessmentUseCase _canStart;
   final GetAssessmentDefinitionUseCase _getDefinition;
   final StartAssessmentSessionUseCase _startSession;
+  final AlertAssessmentNavigatorUseCase _alertNavigator;
   final SubmitCancerPreScreeningUseCase _submitPreScreening;
   final GetAssessmentAnswersUseCase _getAnswers;
   final SubmitAssessmentAnswerUseCase _submitAnswer;
@@ -40,6 +41,7 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
   final SubmitBmiMetricsUseCase _submitBmiMetrics;
   final DownloadAssessmentReportUseCase _downloadReport;
   final EmailAssessmentReportUseCase _emailReport;
+  final GetReportEmailPrefillUseCase _getReportEmailPrefill;
 
   String? _activeSlug;
   String? _activeSessionId;
@@ -60,6 +62,8 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
     this._submitBmiMetrics,
     this._downloadReport,
     this._emailReport,
+    this._alertNavigator,
+    this._getReportEmailPrefill,
   ) : super(const AssessmentsState()) {
     on<LoadAssessmentsEvent>(_onLoad, transformer: restartable());
     on<SearchAssessmentsEvent>(_onSearch);
@@ -71,7 +75,11 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
     on<PreviewBmiEvent>(_onPreviewBmi);
     on<ClearBmiPreviewEvent>(_onClearBmiPreview);
     on<FetchScoreEvent>(_onFetchScore);
-    on<AlertNavigatorEvent>(_onAlertNavigator);
+    on<AlertNavigatorEvent>(_onAlertNavigator, transformer: droppable());
+    on<RefreshAssessmentPaymentEvent>(
+      _onRefreshPayment,
+      transformer: droppable(),
+    );
     on<DownloadReportEvent>(_onDownloadReport, transformer: droppable());
     on<ResetAssessmentsEvent>((_, emit) {
       _activeSlug = null;
@@ -183,13 +191,23 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
     StartAssessmentsEvent event,
     Emitter<AssessmentsState> emit,
   ) async {
-    if (_isWarmForSlug(event.slug) && !state.alreadyCompleted) return;
+    if (!event.retake &&
+        _isWarmForSlug(event.slug) &&
+        state.session?.status == AssessmentSessionStatus.inProgress) {
+      return;
+    }
 
     _bmiPreviewRequestId++;
     emit(
       state.copyWith(
         status: AssessmentStatus.loading,
         clearError: true,
+        clearSession: true,
+        clearScore: true,
+        clearReferral: true,
+        answers: const [],
+        reportDownloading: false,
+        reportEmailing: false,
         terminated: false,
         clearBmiPreview: true,
         clearBmiPreviewInputKey: true,
@@ -198,6 +216,7 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
       ),
     );
     _activeSlug = event.slug;
+    _activeSessionId = null;
 
     final canStartRes = await _canStart(event.slug);
     final canStart = canStartRes.fold(
@@ -237,16 +256,13 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
       return;
     }
 
-    final sessionRes = await _startSession(event.slug);
+    final sessionRes = await _startSession(
+      event.slug,
+      retake: event.retake && canStart.allowed,
+    );
     final sessionFailure = sessionRes.fold<Failure?>((f) => f, (_) => null);
     if (sessionFailure != null) {
-      // Any hard gate (age/gender/cancer/in-progress) surfaces here.
-      emit(
-        state.copyWith(
-          status: AssessmentStatus.error,
-          errorMessage: mapFailure(sessionFailure),
-        ),
-      );
+      _emitSessionError(emit, sessionFailure);
       return;
     }
     final session = sessionRes.getOrElse(
@@ -303,6 +319,15 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
         slug: event.slug,
         sessionId: session.id,
       ));
+      if (emit.isDone || !_isActiveSession(event.slug, session.id)) return;
+      final failure = answersRes.fold<Failure?>(
+        (failure) => failure,
+        (_) => null,
+      );
+      if (failure != null) {
+        _emitSessionError(emit, failure);
+        return;
+      }
       final answers = answersRes.getOrElse(() => const <AssessmentAnswer>[]);
       emit(
         state.copyWith(
@@ -349,11 +374,15 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
         alreadyCompleted: false,
         completionHandled: false,
         clearSession: true,
+        clearScore: true,
+        answers: const [],
+        reportDownloading: false,
+        reportEmailing: false,
         clearReferral: true,
       ),
     );
     _activeSlug = event.slug;
-    _activeSessionId = event.sessionId;
+    _activeSessionId = null;
 
     final defRes = await _getDefinition(event.slug);
     final defFailure = defRes.fold<Failure?>((f) => f, (_) => null);
@@ -371,12 +400,7 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
     final sessionRes = await _startSession(event.slug);
     final sessionFailure = sessionRes.fold<Failure?>((f) => f, (_) => null);
     if (sessionFailure != null) {
-      emit(
-        state.copyWith(
-          status: AssessmentStatus.error,
-          errorMessage: mapFailure(sessionFailure),
-        ),
-      );
+      _emitSessionError(emit, sessionFailure);
       return;
     }
     final session = sessionRes.getOrElse(
@@ -396,18 +420,27 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
       return;
     }
 
-    final answersRes = await _getAnswers((
-      slug: event.slug,
-      sessionId: session.id,
-    ));
-    final answers = answersRes.getOrElse(() => const <AssessmentAnswer>[]);
+    final answersRes = session.isInProgress
+        ? await _getAnswers((slug: event.slug, sessionId: session.id))
+        : null;
+    if (emit.isDone || !_isActiveSession(event.slug, session.id)) return;
+    final failure = answersRes?.fold<Failure?>(
+      (failure) => failure,
+      (_) => null,
+    );
+    if (failure != null) {
+      _emitSessionError(emit, failure);
+      return;
+    }
 
     emit(
       state.copyWith(
         status: AssessmentStatus.ready,
         session: session,
         definition: def,
-        answers: answers,
+        answers: answersRes?.getOrElse(() => const []) ?? const [],
+        terminated: session.status == AssessmentSessionStatus.terminated,
+        terminationReference: session.referenceNumber,
       ),
     );
   }
@@ -438,12 +471,25 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
         ),
       ),
       (updatedSession) async {
+        final answers = updatedSession.isInProgress
+            ? await _getAnswers((slug: slug, sessionId: updatedSession.id))
+            : null;
+        if (emit.isDone || !_isActiveSession(slug, session.id)) return;
+        final failure = answers?.fold<Failure?>(
+          (failure) => failure,
+          (_) => null,
+        );
+        if (failure != null) {
+          _emitSessionError(emit, failure);
+          return;
+        }
         emit(
           state.copyWith(
             status: updatedSession.status == AssessmentSessionStatus.completed
                 ? AssessmentStatus.completed
                 : AssessmentStatus.ready,
             session: updatedSession,
+            answers: answers?.getOrElse(() => const []),
           ),
         );
         if (updatedSession.status == AssessmentSessionStatus.completed) {
@@ -460,6 +506,21 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
     final slug = _activeSlug;
     final sessionId = _activeSessionId;
     if (slug == null || sessionId == null) return;
+    final question = state.definition?.questionByIndex(event.questionIndex);
+    final session = state.session;
+    if (session == null ||
+        !session.isInProgress ||
+        event.questionIndex > session.currentIndex ||
+        question == null ||
+        question.key != event.questionKey ||
+        !question.isValidAnswer(event.answer)) {
+      return;
+    }
+    final number =
+        question.type == AssessmentQuestionType.number &&
+            !question.options.any((option) => option.value == event.answer)
+        ? int.tryParse(event.answer)
+        : null;
 
     emit(state.copyWith(status: AssessmentStatus.submitting, clearError: true));
 
@@ -468,16 +529,16 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
       sessionId: sessionId,
       questionKey: event.questionKey,
       questionIndex: event.questionIndex,
-      answer: event.answer,
+      answer: number ?? event.answer,
     ));
+    if (emit.isDone || !_isActiveSession(slug, sessionId)) return;
 
     await res.fold(
       (f) async {
         final message = mapFailure(f);
         emit(
           state.copyWith(
-            status: AssessmentStatus.error,
-            errorMessage: message,
+            status: AssessmentStatus.ready,
             toastType: ToastType.error,
             toastMessage: message,
             toastNonce: state.toastNonce + 1,
@@ -485,13 +546,13 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
         );
       },
       (result) async {
-        final recorded = _recordAnswer(
+        var recorded = _recordAnswer(
           state.answers,
           questionKey: event.questionKey,
           questionIndex: event.questionIndex,
           answer: event.answer,
         );
-        final updatedSession = state.session?.applyResult(result);
+        final updatedSession = session.applyResult(result);
 
         if (result.completed) {
           emit(
@@ -515,6 +576,18 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
             ),
           );
           return;
+        }
+        if (event.questionIndex < session.currentIndex) {
+          final refreshed = await _getAnswers((
+            slug: slug,
+            sessionId: sessionId,
+          ));
+          if (emit.isDone || !_isActiveSession(slug, sessionId)) return;
+          recorded = refreshed.getOrElse(
+            () => recorded
+                .where((answer) => answer.questionIndex <= event.questionIndex)
+                .toList(growable: false),
+          );
         }
         emit(
           state.copyWith(
@@ -739,9 +812,94 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
     AlertNavigatorEvent event,
     Emitter<AssessmentsState> emit,
   ) async {
-    // Stub: the backend endpoint exists but isn't ported here; the navigator
-    // block will surface via the awaiting_call UI once a call is queued.
-    // Keeping a placeholder so the button's disabled state can be driven.
+    final slug = _activeSlug;
+    final session = state.session;
+    if (slug == null ||
+        session == null ||
+        state.status != AssessmentStatus.ready ||
+        session.status != AssessmentSessionStatus.awaitingCall ||
+        session.navigatorAlertedAt != null) {
+      return;
+    }
+    emit(state.copyWith(status: AssessmentStatus.submitting));
+    final result = await _alertNavigator(slug, session.id);
+    if (emit.isDone || !_isActiveSession(slug, session.id)) return;
+    result.fold(
+      (failure) => emit(
+        state.copyWith(
+          status: AssessmentStatus.ready,
+          toastType: ToastType.error,
+          toastMessage: mapFailure(failure),
+          toastNonce: state.toastNonce + 1,
+        ),
+      ),
+      (updated) => emit(
+        state.copyWith(status: AssessmentStatus.ready, session: updated),
+      ),
+    );
+  }
+
+  Future<void> _onRefreshPayment(
+    RefreshAssessmentPaymentEvent event,
+    Emitter<AssessmentsState> emit,
+  ) async {
+    final session = state.session;
+    final slug = event.slug;
+    if (session == null ||
+        !_isActiveSession(slug, session.id) ||
+        session.status != AssessmentSessionStatus.awaitingPayment) {
+      return;
+    }
+    final result = await _startSession(slug);
+    if (emit.isDone || !_isActiveSession(slug, session.id)) return;
+    final updated = result.fold((_) => null, (value) => value);
+    if (updated == null ||
+        updated.status == AssessmentSessionStatus.awaitingPayment) {
+      return;
+    }
+    final answers = updated.isInProgress
+        ? await _getAnswers((slug: slug, sessionId: updated.id))
+        : null;
+    if (emit.isDone || !_isActiveSession(slug, session.id)) return;
+    if (answers?.isLeft() ?? false) return;
+    _activeSessionId = updated.id;
+    emit(
+      state.copyWith(
+        status: updated.isCompleted
+            ? AssessmentStatus.completed
+            : AssessmentStatus.ready,
+        session: updated,
+        answers: answers?.getOrElse(() => const []) ?? const [],
+      ),
+    );
+    if (updated.isCompleted) await _loadScoreAndReferral(emit);
+  }
+
+  bool _isActiveSession(String slug, String sessionId) =>
+      _activeSlug == slug && _activeSessionId == sessionId;
+
+  void _emitSessionError(Emitter<AssessmentsState> emit, Failure failure) {
+    final blockingSlug =
+        failure is ValidationFailure && failure.code == 'assessment_in_progress'
+        ? (failure.details?['blocking_slug'])
+        : null;
+    emit(
+      state.copyWith(
+        status: AssessmentStatus.error,
+        errorMessage: mapFailure(failure),
+        blockingSlug: blockingSlug is String && blockingSlug.isNotEmpty
+            ? blockingSlug
+            : null,
+      ),
+    );
+  }
+
+  Future<String?> reportEmailPrefill(String slug, String sessionId) async {
+    final result = await _getReportEmailPrefill(
+      slug: slug,
+      sessionId: sessionId,
+    );
+    return result.fold((_) => null, (email) => email);
   }
 
   Future<void> _onDownloadReport(
@@ -759,6 +917,7 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
         sessionId: sessionId,
         email: event.email.trim(),
       );
+      if (emit.isDone || !_isActiveSession(slug, sessionId)) return;
       res.fold(
         (f) => emit(
           state.copyWith(
@@ -782,6 +941,7 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
 
     emit(state.copyWith(reportDownloading: true, clearError: true));
     final res = await _downloadReport(slug: slug, sessionId: sessionId);
+    if (emit.isDone || !_isActiveSession(slug, sessionId)) return;
 
     await res.fold<Future<void>>(
       (f) async => emit(
@@ -794,12 +954,22 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
       ),
       (report) async {
         try {
-          final dir = await getTemporaryDirectory();
-          final filename =
-              report.filename ??
-              'assessment-report-${DateTime.now().millisecondsSinceEpoch}.pdf';
-          final file = File('${dir.path}/$filename');
-          await file.writeAsBytes(report.bytes, flush: true);
+          final filename = report.filename?.split(RegExp(r'[/\\]')).last;
+          if (emit.isDone || !_isActiveSession(slug, sessionId)) return;
+          final saved = await FilePicker.saveFile(
+            fileName: filename == null || filename.isEmpty
+                ? 'assessment-report.pdf'
+                : filename,
+            bytes: Uint8List.fromList(report.bytes),
+            mimeType: 'application/pdf',
+            type: FileType.custom,
+            allowedExtensions: const ['pdf'],
+          );
+          if (emit.isDone || !_isActiveSession(slug, sessionId)) return;
+          if (saved == null) {
+            emit(state.copyWith(reportDownloading: false));
+            return;
+          }
 
           final hint = report.passwordHint;
           emit(
@@ -808,11 +978,12 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
               toastType: ToastType.success,
               toastMessage: hint != null
                   ? 'Report saved. Password hint: $hint.'
-                  : 'Report saved to ${file.path}',
+                  : 'Report saved.',
               toastNonce: state.toastNonce + 1,
             ),
           );
         } catch (_) {
+          if (emit.isDone || !_isActiveSession(slug, sessionId)) return;
           emit(
             state.copyWith(
               reportDownloading: false,
@@ -834,6 +1005,7 @@ class AssessmentsBloc extends Bloc<AssessmentsEvent, AssessmentsState> {
     final scoreRes = await _getScore((slug: slug, sessionId: sessionId));
     final referralRes = await _getReferral(sessionId);
     final canStartRes = await _canStart(slug);
+    if (emit.isDone || !_isActiveSession(slug, sessionId)) return;
 
     scoreRes.fold(
       (f) => emit(

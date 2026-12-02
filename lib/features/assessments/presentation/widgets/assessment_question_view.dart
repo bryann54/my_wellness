@@ -52,9 +52,15 @@ class _AssessmentQuestionViewState extends State<AssessmentQuestionView> {
           );
         }
       case AssessmentQuestionType.text:
-      case AssessmentQuestionType.date:
         if (widget.initialValue != null) {
           _textCtrl.text = widget.initialValue!;
+        }
+      case AssessmentQuestionType.date:
+        final initial = widget.initialValue;
+        if (widget.question.options.any((option) => option.value == initial)) {
+          _selected = initial;
+        } else {
+          _textCtrl.text = initial ?? '';
         }
       default:
         break;
@@ -245,11 +251,39 @@ class _AssessmentQuestionViewState extends State<AssessmentQuestionView> {
         );
 
       case AssessmentQuestionType.text:
-      case AssessmentQuestionType.date:
-        return AssessmentNumberField(
+        return TextFormField(
           controller: _textCtrl,
+          minLines: 3,
+          maxLines: 6,
+          maxLength: 2000,
           onChanged: widget.onChanged,
-          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+        );
+      case AssessmentQuestionType.date:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _pickDate,
+              icon: const Icon(Icons.calendar_today_outlined),
+              label: Text(
+                _textCtrl.text.isEmpty
+                    ? AppLocalizations.t(context, 'assessment.selectAnswerDate')
+                    : _textCtrl.text,
+              ),
+            ),
+            for (final option in widget.question.options)
+              AssessmentChoiceTile(
+                option: option,
+                selected: _selected == option.value,
+                onTap: () {
+                  setState(() {
+                    _textCtrl.clear();
+                    _selected = option.value;
+                  });
+                  widget.onChanged(option.value);
+                },
+              ),
+          ],
         );
 
       case AssessmentQuestionType.bmi:
@@ -267,5 +301,30 @@ class _AssessmentQuestionViewState extends State<AssessmentQuestionView> {
       case AssessmentQuestionType.unknown:
         return const SizedBox.shrink();
     }
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final firstDate = DateTime(1900);
+    final lastDate = DateTime(now.year + 100);
+    final initial = DateTime.tryParse(_textCtrl.text);
+    final date = await showDatePicker(
+      context: context,
+      initialDate:
+          initial != null &&
+              !initial.isBefore(firstDate) &&
+              !initial.isAfter(lastDate)
+          ? initial
+          : now,
+      firstDate: firstDate,
+      lastDate: lastDate,
+    );
+    if (!mounted || date == null) return;
+    final value = date.toIso8601String().split('T').first;
+    setState(() {
+      _textCtrl.text = value;
+      _selected = null;
+    });
+    widget.onChanged(value);
   }
 }

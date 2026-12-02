@@ -50,7 +50,11 @@ class CompleteBody extends StatelessWidget {
     final category = categoryRaw?.trim().toLowerCase();
     final isCancer = category == 'cancer';
     final showHero = !isCancer && category != 'reproductive health';
-    final showReport = (display?.showReportCard ?? false) || isCancer;
+    final showReport =
+        (display?.showReportCard ?? false) ||
+        isCancer ||
+        slug == 'hypertension' ||
+        slug == 'diabetes';
     final showFooterTiles =
         display?.kind == 'endometriosis' && (display?.showFooterTiles ?? false);
     final canRetake = canStart?.allowed ?? false;
@@ -199,8 +203,7 @@ class CompleteBody extends StatelessWidget {
   }
 
   void _retake(BuildContext context) {
-    context.read<AssessmentsBloc>().add(const ResetAssessmentsEvent());
-    context.router.replace(AssessmentIntroRoute(slug: slug));
+    context.router.replace(AssessmentIntroRoute(slug: slug, retake: true));
   }
 
   void _openNavigator(BuildContext context, String label) {
@@ -225,7 +228,13 @@ class CompleteBody extends StatelessWidget {
     BuildContext context, {
     bool forProvider = false,
   }) async {
-    final controller = TextEditingController();
+    final bloc = context.read<AssessmentsBloc>();
+    final session = this.session;
+    final prefill = !forProvider && session != null
+        ? await bloc.reportEmailPrefill(slug, session.id)
+        : null;
+    if (!context.mounted || bloc.state.session?.id != session?.id) return;
+    var address = prefill ?? '';
     final email = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog.adaptive(
@@ -250,8 +259,9 @@ class CompleteBody extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: controller,
+            TextFormField(
+              initialValue: address,
+              onChanged: (value) => address = value,
               keyboardType: TextInputType.emailAddress,
               autofocus: true,
               decoration: InputDecoration(
@@ -270,7 +280,7 @@ class CompleteBody extends StatelessWidget {
             child: Text(AppLocalizations.getString(context, 'common.cancel')),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            onPressed: () => Navigator.pop(ctx, address.trim()),
             child: Text(
               AppLocalizations.getString(context, 'assessment.sendReport'),
             ),

@@ -4,6 +4,15 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('booking cards have a localized referral action', () {
+    for (final locale in ['assets/lang/en.json', 'assets/lang/sw.json']) {
+      expect(
+        _readLocale(locale)['bookings']['detail']['openReferral'],
+        isA<String>().having((value) => value.trim(), 'text', isNotEmpty),
+      );
+    }
+  });
+
   test('English and Swahili expose the same localization keys', () {
     final english = _readLocale('assets/lang/en.json');
     final swahili = _readLocale('assets/lang/sw.json');

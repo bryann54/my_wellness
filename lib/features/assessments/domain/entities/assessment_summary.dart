@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:my_wellness/features/assessments/domain/entities/workplace_wellbeing.dart';
 
 class AssessmentSummary extends Equatable {
   final String slug;
@@ -30,6 +31,14 @@ class AssessmentSummary extends Equatable {
     if (mine == null || mine.isEmpty) return true;
     return excluded != mine;
   }
+
+  bool isVisibleForOccupation(String? occupation) =>
+      occupation?.trim().isNotEmpty == true ||
+      !isWorkplaceWellbeingAssessment(
+        slug: slug,
+        category: category,
+        title: title,
+      );
 
   @override
   List<Object?> get props => [

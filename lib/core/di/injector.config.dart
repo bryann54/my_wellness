@@ -586,24 +586,6 @@ extension GetItInjectableX on _i174.GetIt {
       () =>
           _i178.EmailVitalsReportUseCase(gh<_i1013.VitalsCaptureRepository>()),
     );
-    gh.factory<_i1022.AssessmentsBloc>(
-      () => _i1022.AssessmentsBloc(
-        gh<_i6.GetVitalsAccessUseCase>(),
-        gh<_i6.ListAssessmentsUseCase>(),
-        gh<_i6.CanStartAssessmentUseCase>(),
-        gh<_i6.GetAssessmentDefinitionUseCase>(),
-        gh<_i6.StartAssessmentSessionUseCase>(),
-        gh<_i6.SubmitCancerPreScreeningUseCase>(),
-        gh<_i6.GetAssessmentAnswersUseCase>(),
-        gh<_i6.SubmitAssessmentAnswerUseCase>(),
-        gh<_i6.GetReferralForSessionUseCase>(),
-        gh<_i6.GetAssessmentScoreUseCase>(),
-        gh<_i6.PreviewBmiUseCase>(),
-        gh<_i6.SubmitBmiMetricsUseCase>(),
-        gh<_i6.DownloadAssessmentReportUseCase>(),
-        gh<_i6.EmailAssessmentReportUseCase>(),
-      ),
-    );
     gh.lazySingleton<_i480.GeographyRepository>(
       () =>
           _i771.GeographyRepositoryImpl(gh<_i474.GeographyRemoteDataSource>()),
@@ -664,6 +646,11 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i110.GetHealthHistoryUseCase>(
       () => _i110.GetHealthHistoryUseCase(gh<_i691.HealthHistoryRepository>()),
+    );
+    gh.lazySingleton<_i6.AlertAssessmentNavigatorUseCase>(
+      () => _i6.AlertAssessmentNavigatorUseCase(
+        gh<_i544.AssessmentsRepository>(),
+      ),
     );
     gh.lazySingleton<_i425.GetAppointmentsByConditionUseCase>(
       () =>
@@ -728,6 +715,26 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i425.DeleteBloodSugarReadingUseCase>(
       () => _i425.DeleteBloodSugarReadingUseCase(gh<_i515.VitalsRepository>()),
+    );
+    gh.factory<_i1022.AssessmentsBloc>(
+      () => _i1022.AssessmentsBloc(
+        gh<_i6.GetVitalsAccessUseCase>(),
+        gh<_i6.ListAssessmentsUseCase>(),
+        gh<_i6.CanStartAssessmentUseCase>(),
+        gh<_i6.GetAssessmentDefinitionUseCase>(),
+        gh<_i6.StartAssessmentSessionUseCase>(),
+        gh<_i6.SubmitCancerPreScreeningUseCase>(),
+        gh<_i6.GetAssessmentAnswersUseCase>(),
+        gh<_i6.SubmitAssessmentAnswerUseCase>(),
+        gh<_i6.GetReferralForSessionUseCase>(),
+        gh<_i6.GetAssessmentScoreUseCase>(),
+        gh<_i6.PreviewBmiUseCase>(),
+        gh<_i6.SubmitBmiMetricsUseCase>(),
+        gh<_i6.DownloadAssessmentReportUseCase>(),
+        gh<_i6.EmailAssessmentReportUseCase>(),
+        gh<_i6.AlertAssessmentNavigatorUseCase>(),
+        gh<_i6.GetReportEmailPrefillUseCase>(),
+      ),
     );
     gh.factory<_i864.VitalsCaptureBloc>(
       () => _i864.VitalsCaptureBloc(

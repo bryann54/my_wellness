@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:my_wellness/features/assessments/domain/entities/workplace_wellbeing.dart';
 
 enum DashboardSessionStatus { notStarted, pending, inProgress, completed }
 
@@ -27,12 +28,11 @@ class DashboardSession extends Equatable {
   final int completionPercent;
   final DashboardSessionStatus status;
 
-  bool get isWorkplaceWellbeing {
-    final searchable = '$assessmentSlug $title $family'.toLowerCase();
-    return searchable.contains('corporate-wellbeing') ||
-        searchable.contains('workplace wellbeing') ||
-        searchable.contains('workplace-wellbeing');
-  }
+  bool get isWorkplaceWellbeing => isWorkplaceWellbeingAssessment(
+    slug: assessmentSlug,
+    category: family,
+    title: title,
+  );
 
   @override
   List<Object?> get props => [

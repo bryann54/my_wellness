@@ -40,7 +40,7 @@ class AssessmentSessionBottomBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           OutlinedButton.icon(
-            onPressed: onBack,
+            onPressed: submitting ? null : onBack,
             icon: const Icon(Icons.chevron_left, size: 18),
             label: Text(
               AppLocalizations.getString(context, 'common.back'),

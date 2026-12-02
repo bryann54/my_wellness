@@ -248,6 +248,7 @@ class AssessmentIntroRoute
     _i39.Key? key,
     required String slug,
     String? sessionId,
+    bool retake = false,
     List<_i38.PageRouteInfo>? children,
   }) : super(
          AssessmentIntroRoute.name,
@@ -255,6 +256,7 @@ class AssessmentIntroRoute
            key: key,
            slug: slug,
            sessionId: sessionId,
+           retake: retake,
          ),
          initialChildren: children,
        );
@@ -269,6 +271,7 @@ class AssessmentIntroRoute
         key: args.key,
         slug: args.slug,
         sessionId: args.sessionId,
+        retake: args.retake,
       );
     },
   );
@@ -279,6 +282,7 @@ class AssessmentIntroRouteArgs {
     this.key,
     required this.slug,
     this.sessionId,
+    this.retake = false,
   });
 
   final _i39.Key? key;
@@ -287,9 +291,11 @@ class AssessmentIntroRouteArgs {
 
   final String? sessionId;
 
+  final bool retake;
+
   @override
   String toString() {
-    return 'AssessmentIntroRouteArgs{key: $key, slug: $slug, sessionId: $sessionId}';
+    return 'AssessmentIntroRouteArgs{key: $key, slug: $slug, sessionId: $sessionId, retake: $retake}';
   }
 
   @override
@@ -298,11 +304,13 @@ class AssessmentIntroRouteArgs {
     if (other is! AssessmentIntroRouteArgs) return false;
     return key == other.key &&
         slug == other.slug &&
-        sessionId == other.sessionId;
+        sessionId == other.sessionId &&
+        retake == other.retake;
   }
 
   @override
-  int get hashCode => key.hashCode ^ slug.hashCode ^ sessionId.hashCode;
+  int get hashCode =>
+      key.hashCode ^ slug.hashCode ^ sessionId.hashCode ^ retake.hashCode;
 }
 
 /// generated route for

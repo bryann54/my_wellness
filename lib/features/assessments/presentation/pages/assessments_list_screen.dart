@@ -146,7 +146,12 @@ class _AssessmentsListBodyState extends State<_AssessmentsListBody> {
                 return const AssessmentsBlockedView();
               }
 
-              final items = state.filteredAssessments;
+              final occupation = context.select<AccountBloc, String?>(
+                (bloc) => bloc.state.profile?.occupation,
+              );
+              final items = state.filteredAssessments
+                  .where((item) => item.isVisibleForOccupation(occupation))
+                  .toList(growable: false);
               final isSearching = state.searchQuery.trim().isNotEmpty;
 
               if (items.isEmpty) {

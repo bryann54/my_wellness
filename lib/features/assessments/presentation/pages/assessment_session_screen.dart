@@ -5,6 +5,8 @@ import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/app_primary_button.dart';
 import 'package:my_wellness/common/widgets/appbar/custom_app_bar.dart';
+import 'package:my_wellness/features/assessments/domain/entities/assessment_answer.dart';
+import 'package:my_wellness/features/assessments/domain/entities/assessment_definition.dart';
 import 'package:my_wellness/features/assessments/domain/entities/assessment_question.dart';
 import 'package:my_wellness/features/assessments/domain/entities/assessment_session.dart';
 import 'package:my_wellness/features/assessments/presentation/bloc/assessments_bloc.dart';
@@ -47,6 +49,8 @@ class _AssessmentSessionBodyState extends State<_AssessmentSessionBody> {
   String? _priorCancerType;
   final TextEditingController _priorCancerYear = TextEditingController();
   int _lastIndex = -1;
+  int? _reviewIndex;
+  List<AssessmentAnswer>? _lastSavedAnswers;
   bool _navigated = false;
 
   @override
@@ -138,25 +142,29 @@ class _AssessmentSessionBodyState extends State<_AssessmentSessionBody> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
-              RadioListTile<bool>(
-                value: true,
+              RadioGroup<bool>(
                 groupValue: _priorCancerHistory,
-                title: Text(AppLocalizations.getString(context, 'common.yes')),
-                onChanged: submitting
-                    ? null
-                    : (value) => setState(() => _priorCancerHistory = value),
-              ),
-              RadioListTile<bool>(
-                value: false,
-                groupValue: _priorCancerHistory,
-                title: Text(AppLocalizations.getString(context, 'common.no')),
-                onChanged: submitting
-                    ? null
-                    : (value) => setState(() {
-                        _priorCancerHistory = value;
-                        _priorCancerType = null;
-                        _priorCancerYear.clear();
-                      }),
+                onChanged: (value) => setState(() {
+                  _priorCancerHistory = value;
+                  if (value == false) {
+                    _priorCancerType = null;
+                    _priorCancerYear.clear();
+                  }
+                }),
+                child: Column(
+                  children: [
+                    RadioListTile<bool>(
+                      value: true,
+                      enabled: !submitting,
+                      title: Text(AppLocalizations.t(context, 'common.yes')),
+                    ),
+                    RadioListTile<bool>(
+                      value: false,
+                      enabled: !submitting,
+                      title: Text(AppLocalizations.t(context, 'common.no')),
+                    ),
+                  ],
+                ),
               ),
               if (hasHistory == true) ...[
                 const SizedBox(height: 12),
@@ -278,12 +286,13 @@ class _AssessmentSessionBodyState extends State<_AssessmentSessionBody> {
       );
     }
 
-    if (session.currentIndex != _lastIndex) {
-      _lastIndex = session.currentIndex;
-      _pendingAnswer = null;
+    if (!identical(state.answers, _lastSavedAnswers)) {
+      _lastSavedAnswers = state.answers;
+      _reviewIndex = null;
+      _lastIndex = -1;
     }
-
-    final q = def.questionByIndex(session.currentIndex);
+    final index = _reviewIndex ?? session.currentIndex;
+    final q = def.questionByIndex(index);
     if (q == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -295,9 +304,17 @@ class _AssessmentSessionBodyState extends State<_AssessmentSessionBody> {
       return const Scaffold(body: SafeArea(child: AssessmentIntroSkeleton()));
     }
 
+    if (index != _lastIndex) {
+      _lastIndex = index;
+      _pendingAnswer = state.answers
+          .where((answer) => answer.questionKey == q.key)
+          .firstOrNull
+          ?.answer;
+    }
+
     final isBmi = q.type == AssessmentQuestionType.bmi;
     final isSubmitting = state.status == AssessmentStatus.submitting;
-    final canProceed = _pendingAnswer != null && _pendingAnswer!.isNotEmpty;
+    final canProceed = q.isValidAnswer(_pendingAnswer);
     final profile = context.watch<AccountBloc>().state.profile;
 
     return BlocListener<AssessmentsBloc, AssessmentsState>(
@@ -325,7 +342,7 @@ class _AssessmentSessionBodyState extends State<_AssessmentSessionBody> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
                   child: AssessmentProgressBar(
-                    current: session.currentIndex,
+                    current: index,
                     total: session.totalQuestions,
                     section: q.section,
                   ),
@@ -336,8 +353,24 @@ class _AssessmentSessionBodyState extends State<_AssessmentSessionBody> {
                 sliver: SliverToBoxAdapter(
                   child: isBmi
                       ? AssessmentBmiStep(
-                          initialWeightKg: profile?.weightKg?.toString(),
-                          initialHeightCm: profile?.heightCm?.toString(),
+                          initialWeightKg:
+                              state.answers
+                                  .where(
+                                    (answer) =>
+                                        answer.questionKey == 'weight_kg',
+                                  )
+                                  .firstOrNull
+                                  ?.answer ??
+                              profile?.weightKg?.toString(),
+                          initialHeightCm:
+                              state.answers
+                                  .where(
+                                    (answer) =>
+                                        answer.questionKey == 'height_cm',
+                                  )
+                                  .firstOrNull
+                                  ?.answer ??
+                              profile?.heightCm?.toString(),
                           submitting: isSubmitting,
                         )
                       : AssessmentQuestionView(
@@ -356,27 +389,49 @@ class _AssessmentSessionBodyState extends State<_AssessmentSessionBody> {
             : AssessmentSessionBottomBar(
                 canProceed: canProceed,
                 submitting: isSubmitting,
-                onBack: () => Navigator.of(context).maybePop(),
+                onBack: () => _reviewPrevious(def, state.answers, index),
                 onNext: _submitAnswer,
               ),
       ),
     );
   }
 
+  void _reviewPrevious(
+    AssessmentDefinition definition,
+    List<AssessmentAnswer> answers,
+    int index,
+  ) {
+    final category = definition.category.trim().toLowerCase();
+    final firstEditable = category == 'cancer' || category == 'metabolic'
+        ? 2
+        : 0;
+    final answeredKeys = answers.map((answer) => answer.questionKey).toSet();
+    for (var previous = index - 1; previous >= firstEditable; previous--) {
+      final question = definition.questionByIndex(previous);
+      if (question != null &&
+          question.type != AssessmentQuestionType.bmi &&
+          answeredKeys.contains(question.key)) {
+        setState(() => _reviewIndex = previous);
+        return;
+      }
+    }
+    context.router.maybePop();
+  }
+
   void _submitAnswer() {
     final state = context.read<AssessmentsBloc>().state;
     final session = state.session;
     final def = state.definition;
-    if (session == null || def == null || _pendingAnswer == null) return;
+    if (session == null || def == null) return;
 
-    final q = def.questionByIndex(session.currentIndex);
-    if (q == null) return;
+    final q = def.questionByIndex(_reviewIndex ?? session.currentIndex);
+    if (q == null || !q.isValidAnswer(_pendingAnswer)) return;
 
     context.read<AssessmentsBloc>().add(
       SubmitAnswerEvent(
         questionKey: q.key,
         questionIndex: q.index,
-        answer: _pendingAnswer!,
+        answer: _pendingAnswer ?? '',
       ),
     );
   }

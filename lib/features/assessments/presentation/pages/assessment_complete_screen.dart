@@ -57,6 +57,7 @@ class _AssessmentCompleteBodyState extends State<_AssessmentCompleteBody> {
       referral: state.referral,
       categoryRaw: state.definition?.category,
       definition: state.definition,
+      canStart: state.canStart,
       downloading: state.reportDownloading,
       emailing: state.reportEmailing,
     );

@@ -1,7 +1,6 @@
 import 'package:injectable/injectable.dart';
 import 'package:my_wellness/core/api_client/client/api_client.dart';
 import 'package:my_wellness/core/api_client/endpoints/api_endpoints.dart';
-import 'package:my_wellness/core/errors/exceptions.dart';
 import 'package:my_wellness/features/assessments/data/models/assessment_answer_model.dart';
 import 'package:my_wellness/features/assessments/data/models/assessment_definition_model.dart';
 import 'package:my_wellness/features/assessments/data/models/assessment_score_model.dart';
@@ -25,7 +24,8 @@ abstract class AssessmentsRemoteDataSource {
   Future<List<AssessmentSummary>> listAssessments();
   Future<CanStartResult> canStart(String slug);
   Future<AssessmentDefinition> getDefinition(String slug);
-  Future<AssessmentSession> startSession(String slug);
+  Future<AssessmentSession> startSession(String slug, {bool retake = false});
+  Future<AssessmentSession> alertNavigator(String slug, String sessionId);
   Future<AssessmentSession> submitCancerPreScreening(
     String slug,
     String sessionId, {
@@ -40,7 +40,7 @@ abstract class AssessmentsRemoteDataSource {
     String sessionId, {
     required String questionKey,
     required int questionIndex,
-    required String answer,
+    required Object answer,
   });
   Future<AssessmentScore> getScore(String slug, String sessionId);
   Future<BmiPreview> previewBmi({
@@ -74,25 +74,23 @@ class AssessmentsRemoteDataSourceImpl implements AssessmentsRemoteDataSource {
 
   @override
   Future<Referral?> getReferralForSession(String sessionId) async {
-    try {
-      final res = await _api.post<Map<String, dynamic>>(
-        url: ApiEndpoints.referralFromSession(sessionId),
-        payload: const {},
-        options: ApiClient.protected,
-      );
-      return ReferralModel.fromJson(res).toEntity();
-    } on NotFoundException {
-      return null;
-    } on ValidationException {
-      return null;
+    final referrals = await _api.get<List<dynamic>>(
+      url: ApiEndpoints.referralsMine,
+      options: ApiClient.protected,
+    );
+    for (final referral in referrals.whereType<Map<String, dynamic>>()) {
+      if (referral['session'] == sessionId) {
+        return ReferralModel.fromJson(referral).toEntity();
+      }
     }
+    return null;
   }
 
   @override
   Future<List<AssessmentSummary>> listAssessments() async {
     final res = await _api.get<List<dynamic>>(
       url: ApiEndpoints.assessments,
-      options: ApiClient.protected,
+      options: ApiClient.open,
     );
     return res
         .map(
@@ -133,9 +131,25 @@ class AssessmentsRemoteDataSourceImpl implements AssessmentsRemoteDataSource {
   }
 
   @override
-  Future<AssessmentSession> startSession(String slug) async {
+  Future<AssessmentSession> startSession(
+    String slug, {
+    bool retake = false,
+  }) async {
     final res = await _api.post<Map<String, dynamic>>(
       url: ApiEndpoints.assessmentStartSession(slug),
+      payload: {if (retake) 'retake': true},
+      options: ApiClient.protected,
+    );
+    return AssessmentSessionModel.fromJson(res).toEntity();
+  }
+
+  @override
+  Future<AssessmentSession> alertNavigator(
+    String slug,
+    String sessionId,
+  ) async {
+    final res = await _api.post<Map<String, dynamic>>(
+      url: ApiEndpoints.assessmentAlertNavigator(slug, sessionId),
       payload: const {},
       options: ApiClient.protected,
     );
@@ -188,7 +202,7 @@ class AssessmentsRemoteDataSourceImpl implements AssessmentsRemoteDataSource {
     String sessionId, {
     required String questionKey,
     required int questionIndex,
-    required String answer,
+    required Object answer,
   }) async {
     final res = await _api.post<Map<String, dynamic>>(
       url: ApiEndpoints.assessmentAnswers(slug, sessionId),

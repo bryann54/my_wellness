@@ -58,9 +58,24 @@ class AssessmentRepositoryImpl implements AssessmentsRepository {
   }
 
   @override
-  Future<Either<Failure, AssessmentSession>> startSession(String slug) async {
+  Future<Either<Failure, AssessmentSession>> startSession(
+    String slug, {
+    bool retake = false,
+  }) async {
     try {
-      return Right(await _remote.startSession(slug));
+      return Right(await _remote.startSession(slug, retake: retake));
+    } on Exception catch (e) {
+      return Left(_map(e));
+    }
+  }
+
+  @override
+  Future<Either<Failure, AssessmentSession>> alertNavigator(
+    String slug,
+    String sessionId,
+  ) async {
+    try {
+      return Right(await _remote.alertNavigator(slug, sessionId));
     } on Exception catch (e) {
       return Left(_map(e));
     }
@@ -107,7 +122,7 @@ class AssessmentRepositoryImpl implements AssessmentsRepository {
     String sessionId, {
     required String questionKey,
     required int questionIndex,
-    required String answer,
+    required Object answer,
   }) async {
     try {
       return Right(
@@ -221,7 +236,13 @@ class AssessmentRepositoryImpl implements AssessmentsRepository {
 
   Failure _map(Exception e) {
     if (e is UnauthorizedException) return const UnauthorizedFailure();
-    if (e is ValidationException) return ValidationFailure(error: e.message);
+    if (e is ValidationException) {
+      return ValidationFailure(
+        error: e.message,
+        code: e.code,
+        details: e.details,
+      );
+    }
     if (e is NotFoundException) return NotFoundFailure(error: e.message);
     if (e is NetworkException) return const NetworkFailure();
     if (e is ServerException) return const ServerFailure();

@@ -117,6 +117,14 @@
     "notReady": "Tathmini hii bado haiko tayari kuendelea.",
     "awaitingPayment": "Tathmini hii inasubiri ruhusa ifunguliwe.",
     "awaitingCall": "Mwanatimu wa huduma atawasiliana nawe ili kukamilisha tathmini hii.",
+    "paymentReceived": "Malipo yamepokelewa",
+    "navigatorPrompt": "Ukiwa tayari kukamilisha tathmini hii kwa simu, ijulishe timu yetu.",
+    "navigatorAlerted": "Mwanatimu wetu atakupigia simu ndani ya siku moja ya kazi ili kukamilisha tathmini hii.",
+    "alertNavigator": "Mjulishe mratibu wa huduma za afya",
+    "otherAssessmentTitle": "Maliza tathmini yako nyingine kwanza",
+    "resumeOther": "Endelea na tathmini hiyo",
+    "backToAssessments": "Rudi kwenye tathmini",
+    "selectAnswerDate": "Chagua tarehe",
     "priorCancerQuestion": "Je, uliwahi kutambuliwa kuwa na saratani hii?",
     "cancerType": "Aina ya saratani",
     "yearDiagnosedOptional": "Mwaka wa utambuzi (si lazima)",
@@ -556,6 +564,7 @@
     "county": "Kaunti"
   },
   "detail": {
+    "openReferral": "Angalia rufaa",
     "preferredDate": "Tarehe unayopendelea",
     "checkedIn": "Umewasili",
     "facility": "Kituo",

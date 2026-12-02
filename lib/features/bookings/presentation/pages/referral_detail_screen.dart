@@ -8,7 +8,6 @@ import 'package:my_wellness/common/widgets/app_primary_button.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
 import 'package:my_wellness/common/widgets/appbar/custom_app_bar.dart';
 import 'package:my_wellness/common/widgets/shimmer_box.dart';
-import 'package:my_wellness/core/di/injector.dart';
 import 'package:my_wellness/features/bookings/domain/entities/facility.dart';
 import 'package:my_wellness/features/bookings/domain/entities/referral.dart';
 import 'package:my_wellness/features/bookings/domain/entities/service_booking.dart';
@@ -27,11 +26,7 @@ class ReferralDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider<BookingsBloc>(
-      create: (_) {
-        final bloc = getIt<BookingsBloc>();
-        bloc.add(LoadReferralEvent(referralId));
-        return bloc;
-      },
+      create: (_) => BookingsBloc.factory()..add(LoadReferralEvent(referralId)),
       child: BookingsToastListener(child: _ReferralBody(id: referralId)),
     );
   }

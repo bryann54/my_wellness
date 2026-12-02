@@ -13,7 +13,6 @@ import 'package:my_wellness/features/assessments/presentation/bloc/assessments_b
 import 'package:my_wellness/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_event.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_state.dart';
-import 'package:my_wellness/features/bookings/presentation/bloc/bookings_bloc.dart';
 import 'package:my_wellness/features/geography/presentation/bloc/geography_bloc.dart';
 import 'package:my_wellness/features/home/presentation/bloc/home_bloc.dart';
 import 'package:my_wellness/features/launch/presentation/bloc/launch_bloc.dart';
@@ -69,10 +68,8 @@ void main() async {
         BlocProvider(create: (_) => getIt<AppLockBloc>()),
         BlocProvider(create: (_) => getIt<HomeBloc>()),
         BlocProvider(create: (_) => getIt<AssessmentsBloc>()),
-        BlocProvider(create: (_) => getIt<BookingsBloc>()),
         BlocProvider(create: (_) => getIt<GeographyBloc>()),
         BlocProvider(create: (_) => getIt<LaunchBloc>()),
-        BlocProvider(create: (_) => getIt<BookingsBloc>()),
         BlocProvider(create: (_) => getIt<VitalsCaptureBloc>()),
         BlocProvider(create: (_) => getIt<VitalsBloc>()),
         BlocProvider(create: (_) => getIt<AppointmentsBloc>()),

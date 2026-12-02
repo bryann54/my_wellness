@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/res/l10n.dart';
@@ -8,10 +9,11 @@ import 'package:my_wellness/common/widgets/appbar/custom_app_bar.dart';
 import 'package:my_wellness/features/assessments/domain/entities/assessment_definition.dart';
 import 'package:my_wellness/features/assessments/domain/entities/assessment_session.dart';
 import 'package:my_wellness/features/assessments/domain/repositories/assessments_repository.dart';
+import 'package:my_wellness/features/assessments/presentation/bloc/assessments_bloc.dart';
 
 class PlainIntroCard extends StatelessWidget {
   final String slug;
-  final AssessmentSession session;
+  final AssessmentSession? session;
   final AssessmentDefinition definition;
   final CanStartResult? canStart;
 
@@ -26,8 +28,10 @@ class PlainIntroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final locked = session.status == AssessmentSessionStatus.awaitingPayment;
-    final awaitingCall = session.status == AssessmentSessionStatus.awaitingCall;
+    final session = this.session;
+    final locked = session?.status == AssessmentSessionStatus.awaitingPayment;
+    final awaitingCall =
+        session?.status == AssessmentSessionStatus.awaitingCall;
     final cooldown = canStart != null && !canStart!.allowed;
     final chapterLocked = canStart?.isChapterLocked ?? false;
 
@@ -129,10 +133,10 @@ class PlainIntroCard extends StatelessWidget {
             else if (cooldown)
               _ReassessmentPanel(canStart: canStart!)
             else if (locked)
-              _LockedCard(definition: definition, session: session)
+              _LockedCard(definition: definition)
             else if (awaitingCall)
-              _AwaitingCallCard(session: session)
-            else
+              _AwaitingCallCard(session: session!)
+            else if (session != null)
               AppPrimaryButton(
                 onPressed: () =>
                     context.router.push(AssessmentSessionRoute(slug: slug)),
@@ -325,12 +329,19 @@ class _ReassessmentPanel extends StatelessWidget {
 
 class _LockedCard extends StatelessWidget {
   final AssessmentDefinition definition;
-  final AssessmentSession session;
-  const _LockedCard({required this.definition, required this.session});
+  const _LockedCard({required this.definition});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final serviceId = switch (definition.category.trim().toLowerCase()) {
+      'cancer' => 'cancer',
+      'metabolic' => 'metabolic',
+      'mental health' => 'mental',
+      'reproductive health' => 'women',
+      'sexual & urinary' => 'sexual',
+      _ => null,
+    };
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -362,7 +373,8 @@ class _LockedCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           FilledButton.icon(
-            onPressed: () => context.router.push(PricingRoute()),
+            onPressed: () =>
+                context.router.push(PricingRoute(initialServiceId: serviceId)),
             icon: const Icon(Icons.arrow_forward_rounded, size: 16),
             iconAlignment: IconAlignment.end,
             style: FilledButton.styleFrom(
@@ -400,7 +412,7 @@ class _AwaitingCallCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Payment received',
+            AppLocalizations.t(context, 'assessment.paymentReceived'),
             style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w700,
@@ -410,16 +422,29 @@ class _AwaitingCallCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             session.navigatorAlertedAt == null
-                ? "When you're ready to complete this assessment over the "
-                      'phone, let our team know.'
-                : 'A member of our team will call you within one business '
-                      'day to complete this for you over the phone.',
+                ? AppLocalizations.t(context, 'assessment.navigatorPrompt')
+                : AppLocalizations.t(context, 'assessment.navigatorAlerted'),
             style: GoogleFonts.inter(
               fontSize: 13,
               height: 1.5,
               color: cs.onSurface.withValues(alpha: 0.7),
             ),
           ),
+          if (session.navigatorAlertedAt == null) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed:
+                  context.watch<AssessmentsBloc>().state.status ==
+                      AssessmentStatus.submitting
+                  ? null
+                  : () => context.read<AssessmentsBloc>().add(
+                      const AlertNavigatorEvent(),
+                    ),
+              child: Text(
+                AppLocalizations.t(context, 'assessment.alertNavigator'),
+              ),
+            ),
+          ],
         ],
       ),
     );

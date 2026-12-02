@@ -147,6 +147,8 @@ class ApiEndpoints {
       '/api/assessments/$slug/session/';
   static String assessmentPreScreening(String slug, String sessionId) =>
       '/api/assessments/$slug/session/$sessionId/pre-screening/';
+  static String assessmentAlertNavigator(String slug, String sessionId) =>
+      '/api/assessments/$slug/session/$sessionId/alert-navigator/';
   static String assessmentAnswers(String slug, String sessionId) =>
       '/api/assessments/$slug/session/$sessionId/answers/';
   static String assessmentBmiMetrics(String slug, String sessionId) =>

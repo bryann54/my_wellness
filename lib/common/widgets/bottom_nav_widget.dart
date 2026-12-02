@@ -104,6 +104,9 @@ class CustomFlashyBottomNav extends StatelessWidget {
       ),
       title: Text(
         title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
         style: GoogleFonts.poppins(
           fontSize: 12,
           fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,

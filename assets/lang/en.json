@@ -117,6 +117,14 @@
     "notReady": "This assessment is not ready to continue yet.",
     "awaitingPayment": "This assessment is waiting for access to be unlocked.",
     "awaitingCall": "A care team member will contact you to complete this assessment.",
+    "paymentReceived": "Payment received",
+    "navigatorPrompt": "When you're ready to complete this assessment over the phone, let our team know.",
+    "navigatorAlerted": "A member of our team will call you within one business day to complete this for you over the phone.",
+    "alertNavigator": "Alert Health Navigator",
+    "otherAssessmentTitle": "Finish your other assessment first",
+    "resumeOther": "Resume that assessment",
+    "backToAssessments": "Back to assessments",
+    "selectAnswerDate": "Select a date",
     "priorCancerQuestion": "Have you previously been diagnosed with this cancer?",
     "cancerType": "Cancer type",
     "yearDiagnosedOptional": "Year diagnosed (optional)",
@@ -562,6 +570,7 @@
     "county": "County"
   },
   "detail": {
+    "openReferral": "View referral",
     "preferredDate": "Preferred date",
     "checkedIn": "Checked in",
     "facility": "Facility",

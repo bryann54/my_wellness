@@ -44,10 +44,11 @@ class NotFoundFailure extends Failure {
 class ValidationFailure extends Failure {
   final String error;
   final String? code;
-  const ValidationFailure({required this.error, this.code});
+  final Map<String, dynamic>? details;
+  const ValidationFailure({required this.error, this.code, this.details});
 
   @override
-  List<Object?> get props => [error, code];
+  List<Object?> get props => [error, code, details];
 }
 
 class ConflictFailure extends Failure {

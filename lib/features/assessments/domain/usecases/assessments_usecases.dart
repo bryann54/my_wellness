@@ -56,8 +56,21 @@ class StartAssessmentSessionUseCase
   final AssessmentsRepository _r;
   StartAssessmentSessionUseCase(this._r);
   @override
-  Future<Either<Failure, AssessmentSession>> call(String slug) =>
-      _r.startSession(slug);
+  Future<Either<Failure, AssessmentSession>> call(
+    String slug, {
+    bool retake = false,
+  }) => _r.startSession(slug, retake: retake);
+}
+
+@lazySingleton
+class AlertAssessmentNavigatorUseCase {
+  final AssessmentsRepository _repository;
+  AlertAssessmentNavigatorUseCase(this._repository);
+
+  Future<Either<Failure, AssessmentSession>> call(
+    String slug,
+    String sessionId,
+  ) => _repository.alertNavigator(slug, sessionId);
 }
 
 @lazySingleton
@@ -112,7 +125,7 @@ class SubmitAssessmentAnswerUseCase
             String sessionId,
             String questionKey,
             int questionIndex,
-            String answer,
+            Object answer,
           })
         > {
   final AssessmentsRepository _r;
@@ -124,7 +137,7 @@ class SubmitAssessmentAnswerUseCase
       String sessionId,
       String questionKey,
       int questionIndex,
-      String answer,
+      Object answer,
     })
     p,
   ) => _r.submitAnswer(
