@@ -1,16 +1,26 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:my_wellness/common/helpers/app_router.gr.dart';
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
+import 'package:my_wellness/features/app_lock/presentation/bloc/app_lock_bloc.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_state.dart';
 import 'package:my_wellness/features/notifications/domain/entities/app_notification.dart';
 import 'package:my_wellness/features/notifications/presentation/bloc/notifications_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class NotificationHost extends StatefulWidget {
   final Widget child;
-  const NotificationHost({super.key, required this.child});
+  final StackRouter router;
+  const NotificationHost({
+    super.key,
+    required this.router,
+    required this.child,
+  });
 
   @override
   State<NotificationHost> createState() => _NotificationHostState();
@@ -18,6 +28,8 @@ class NotificationHost extends StatefulWidget {
 
 class _NotificationHostState extends State<NotificationHost>
     with WidgetsBindingObserver {
+  Uri? _pendingRoute;
+
   @override
   void initState() {
     super.initState();
@@ -48,18 +60,25 @@ class _NotificationHostState extends State<NotificationHost>
           final userId = state.user?.id;
           if (userId == null || userId.isEmpty) return;
           bloc.add(RegisterIdentityEvent(userId: userId));
+          _openPendingRoute(context);
         } else if (state.status == AuthStatus.unauthenticated) {
+          _pendingRoute = null;
           bloc.add(const ClearIdentityEvent());
         }
       },
-      child: BlocListener<NotificationsBloc, NotificationsState>(
-        listenWhen: (p, c) => p.pending != c.pending,
-        listener: (context, state) {
-          final n = state.pending;
-          if (n == null) return;
-          _present(context, n);
-        },
-        child: widget.child,
+      child: BlocListener<AppLockBloc, AppLockState>(
+        listenWhen: (previous, current) =>
+            previous.isLocked && !current.isLocked,
+        listener: (context, _) => _openPendingRoute(context),
+        child: BlocListener<NotificationsBloc, NotificationsState>(
+          listenWhen: (p, c) => p.pending != c.pending,
+          listener: (context, state) {
+            final n = state.pending;
+            if (n == null) return;
+            _present(context, n);
+          },
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -67,13 +86,13 @@ class _NotificationHostState extends State<NotificationHost>
   void _present(BuildContext context, AppNotification n) {
     final bloc = context.read<NotificationsBloc>();
 
-    if (n.openedByUser && n.route is! NotificationRouteNone) {
+    if (n.openedByUser) {
       _route(context, n.route);
     } else {
       AppSnackbar.show(
         context,
         message: n.body.isEmpty ? n.title : '${n.title}\n${n.body}',
-        actionLabel: n.route is NotificationRouteNone ? null : 'Open',
+        actionLabel: AppLocalizations.t(context, 'common.open'),
         onAction: () => _route(context, n.route),
       );
     }
@@ -81,39 +100,46 @@ class _NotificationHostState extends State<NotificationHost>
     bloc.add(const NotificationTappedEvent());
   }
 
-  void _route(BuildContext context, NotificationRoute route) {
-    final router = context.router;
+  void _openPendingRoute(BuildContext context) {
+    final pending = _pendingRoute;
+    if (pending != null) _route(context, pending);
+  }
 
-    switch (route) {
-      case NotificationRouteNone():
-        return;
+  Future<void> _route(BuildContext context, Uri route) async {
+    final auth = context.read<AuthBloc>();
+    final status = auth.state.status;
+    if (status == AuthStatus.initial ||
+        status == AuthStatus.loading ||
+        (status == AuthStatus.authenticated &&
+            context.read<AppLockBloc>().state.isLocked)) {
+      _pendingRoute = route;
+      return;
+    }
+    if (auth.state.status != AuthStatus.authenticated) return;
+    _pendingRoute = null;
 
-      case NotificationRouteAppointments():
-        router.push(const AppointmentsRoute());
-
-      case NotificationRouteBookings():
-        router.push(const AppointmentsRoute());
-
-      case NotificationRouteAppointment():
-        router.push(const AppointmentsRoute());
-
-      case NotificationRouteMedications():
-        router.push(const MedicationsRoute());
-
-      case NotificationRouteAssessments():
-        router.push(const AssessmentsListRoute());
-
-      case NotificationRouteAssessment(:final slug):
-        router.push(AssessmentIntroRoute(slug: slug));
-
-      case NotificationRouteAssessmentResult(:final slug):
-        router.push(AssessmentIntroRoute(slug: slug));
-
-      case NotificationRouteVitals():
-        router.push(VitalsRoute());
-
-      case NotificationRouteAccount():
-        router.push(const SettingsRoute());
+    // These linked flows live on the web until their native screens are ready.
+    final api = Uri.tryParse(dotenv.env['BASE_URL'] ?? '');
+    final webHost = switch (api?.host) {
+      'staging-api.mywellnesshealth.co.ke' => 'staging.mywellnesshealth.co.ke',
+      'api.mywellnesshealth.co.ke' => 'mywellnesshealth.co.ke',
+      _ => null,
+    };
+    if (route.path != '/dashboard' && webHost != null) {
+      final destination = Uri.https(webHost).resolveUri(route);
+      try {
+        if (await launchUrl(
+          destination,
+          mode: LaunchMode.externalApplication,
+        )) {
+          return;
+        }
+      } on PlatformException {
+        // Keep the Dashboard available if the system browser cannot open.
+      }
+    }
+    if (mounted && auth.state.status == AuthStatus.authenticated) {
+      await widget.router.navigate(const MainRoute(children: [HomeRoute()]));
     }
   }
 }

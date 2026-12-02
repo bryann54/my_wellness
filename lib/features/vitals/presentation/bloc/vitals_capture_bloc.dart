@@ -1,4 +1,5 @@
 import 'package:bloc/bloc.dart';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:injectable/injectable.dart';
 import 'package:my_wellness/common/helpers/base_usecase.dart';
@@ -71,14 +72,16 @@ class VitalsCaptureBloc extends Bloc<VitalsCaptureEvent, VitalsCaptureState> {
     on<SubmitVitalsReadingEvent>(_onSubmitReading);
     on<SubmitVitalsSecondReadingEvent>(_onSubmitSecondReading);
     on<AnswerWellbeingEvent>(_onAnswerWellbeing);
-    on<CancelVitalsCaptureEvent>((_, emit) => emit(const VitalsCaptureState()));
+    on<CancelVitalsCaptureEvent>(
+      (_, emit) => emit(VitalsCaptureState(access: state.access)),
+    );
     on<PreviewBpEvent>(_onPreviewBp);
     on<PreviewBsEvent>(_onPreviewBs);
     on<ClearPreviewEvent>(
       (_, emit) => emit(state.copyWith(clearPreview: true)),
     );
-    on<LoadVitalsAccessEvent>(_onLoadAccess);
-    on<AlertNavigatorEvent>(_onAlertNavigator);
+    on<LoadVitalsAccessEvent>(_onLoadAccess, transformer: restartable());
+    on<AlertNavigatorEvent>(_onAlertNavigator, transformer: droppable());
     on<LoadFacilityCandidatesEvent>(_onLoadFacilityCandidates);
     on<BookReferralEvent>(_onBookReferral);
   }
@@ -440,7 +443,7 @@ class VitalsCaptureBloc extends Bloc<VitalsCaptureEvent, VitalsCaptureState> {
     final res = await _getAccess(NoParams());
     if (emit.isDone) return;
     res.fold(
-      (_) => emit(state.copyWith(accessLoading: false)),
+      (_) => emit(state.copyWith(accessLoading: false, clearAccess: true)),
       (access) => emit(state.copyWith(accessLoading: false, access: access)),
     );
   }
@@ -449,6 +452,10 @@ class VitalsCaptureBloc extends Bloc<VitalsCaptureEvent, VitalsCaptureState> {
     AlertNavigatorEvent event,
     Emitter<VitalsCaptureState> emit,
   ) async {
+    final access = state.access;
+    if (access == null || !access.isDemoLocked || access.navigatorAlerted) {
+      return;
+    }
     final res = await _alertNavigator(NoParams());
     if (emit.isDone) return;
     res.fold(

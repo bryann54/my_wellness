@@ -43,27 +43,14 @@ class BpTab extends StatelessWidget {
           p.access != c.access || p.accessLoading != c.accessLoading,
       builder: (context, captureState) {
         final access = captureState.access;
-        final locked = access != null && !access.hasAccess;
-
-        if (captureState.accessLoading && access == null) {
-          return const _BpSkeleton();
-        }
-
-        if (locked && !access.demoRestricted) {
-          return VitalsLockedCard(
-            kind: VitalsCaptureKind.bp,
-            onAlertNavigator: null,
-          );
-        }
-
-        if (locked && access.demoRestricted) {
-          return VitalsNavigatorCallCard(
-            access: access,
-            onAlert: () => context.read<VitalsCaptureBloc>().add(
-              const AlertNavigatorEvent(),
-            ),
-          );
-        }
+        final navigatorCard = access != null && access.isDemoLocked
+            ? VitalsNavigatorCallCard(
+                access: access,
+                onAlert: () => context.read<VitalsCaptureBloc>().add(
+                  const AlertNavigatorEvent(),
+                ),
+              )
+            : null;
 
         return BlocBuilder<VitalsBloc, VitalsState>(
           buildWhen: (p, c) =>
@@ -88,6 +75,7 @@ class BpTab extends StatelessWidget {
               );
             }
             if (state.bpReadings.isEmpty) {
+              if (navigatorCard != null) return navigatorCard;
               return VitalsEmptyState(
                 icon: Icons.monitor_heart_outlined,
                 title: AppLocalizations.getString(
@@ -110,14 +98,16 @@ class BpTab extends StatelessWidget {
 
             return Scaffold(
               backgroundColor: Colors.transparent,
-              floatingActionButton: AppFab.compact(
-                icon: const Icon(Icons.add),
-                tooltip: AppLocalizations.getString(
-                  context,
-                  'vitals.addReading',
-                ),
-                onPressed: () => _startCapture(context),
-              ),
+              floatingActionButton: navigatorCard != null
+                  ? null
+                  : AppFab.compact(
+                      icon: const Icon(Icons.add),
+                      tooltip: AppLocalizations.getString(
+                        context,
+                        'vitals.addReading',
+                      ),
+                      onPressed: () => _startCapture(context),
+                    ),
               body: RefreshIndicator.adaptive(
                 onRefresh: () async =>
                     context.read<VitalsBloc>().add(const LoadVitalsEvent()),
@@ -136,6 +126,7 @@ class BpTab extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            ?navigatorCard,
                             LatestReadingCard(
                               kind: ReadingKind.bp,
                               classification: latest.classification,

@@ -63,8 +63,7 @@ class VitalsTile extends StatelessWidget {
               isBp ? 'vitals.bloodPressure' : 'vitals.bloodSugar',
             );
 
-            final access = captureState.access;
-            final isLocked = access != null && !access.hasAccess;
+            final isLocked = captureState.access?.requiresMonitoring == true;
             final isCheckingAccess = captureState.accessLoading;
 
             final classification = isBp
@@ -94,17 +93,9 @@ class VitalsTile extends StatelessWidget {
                     ? () => context.read<VitalsBloc>().add(
                         const LoadVitalsEvent(),
                       )
-                    : () {
-                        if (isLocked) {
-                          context.router.push(
-                            PricingRoute(initialServiceId: 'monitor'),
-                          );
-                        } else {
-                          context.router.push(
-                            VitalsRoute(initialTab: isBp ? 0 : 1),
-                          );
-                        }
-                      },
+                    : () => context.router.push(
+                        VitalsRoute(initialTab: isBp ? 0 : 1),
+                      ),
                 child: Container(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(

@@ -87,6 +87,7 @@ class VitalsCaptureState extends Equatable {
     VitalsCaptureResult? result,
     Referral? referral,
     VitalsAccess? access,
+    bool clearAccess = false,
     bool? accessLoading,
     String? previewClassification,
     bool? previewLoading,
@@ -116,7 +117,7 @@ class VitalsCaptureState extends Equatable {
     bmi: bmi ?? this.bmi,
     result: result ?? this.result,
     referral: referral ?? this.referral,
-    access: access ?? this.access,
+    access: clearAccess ? null : (access ?? this.access),
     accessLoading: accessLoading ?? this.accessLoading,
     previewClassification: clearPreview
         ? null

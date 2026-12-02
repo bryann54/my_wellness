@@ -142,7 +142,7 @@ class _MyAppState extends State<MyApp> {
             child: AppLockGate(
               onLogout: () =>
                   context.read<AuthBloc>().add(const SignOutEvent()),
-              child: NotificationHost(child: child),
+              child: NotificationHost(router: _appRouter, child: child),
             ),
           );
         },

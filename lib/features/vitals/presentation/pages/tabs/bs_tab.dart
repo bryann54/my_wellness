@@ -44,24 +44,14 @@ class BsTab extends StatelessWidget {
           p.access != c.access || p.accessLoading != c.accessLoading,
       builder: (context, captureState) {
         final access = captureState.access;
-        final locked = access != null && !access.hasAccess;
-
-        if (captureState.accessLoading && access == null) {
-          return const _BsSkeleton();
-        }
-
-        if (locked && !access.demoRestricted) {
-          return const VitalsLockedCard(kind: VitalsCaptureKind.bs);
-        }
-
-        if (locked && access.demoRestricted) {
-          return VitalsNavigatorCallCard(
-            access: access,
-            onAlert: () => context.read<VitalsCaptureBloc>().add(
-              const AlertNavigatorEvent(),
-            ),
-          );
-        }
+        final navigatorCard = access != null && access.isDemoLocked
+            ? VitalsNavigatorCallCard(
+                access: access,
+                onAlert: () => context.read<VitalsCaptureBloc>().add(
+                  const AlertNavigatorEvent(),
+                ),
+              )
+            : null;
 
         return BlocBuilder<VitalsBloc, VitalsState>(
           buildWhen: (p, c) =>
@@ -86,6 +76,7 @@ class BsTab extends StatelessWidget {
               );
             }
             if (state.bsReadings.isEmpty) {
+              if (navigatorCard != null) return navigatorCard;
               return VitalsEmptyState(
                 icon: Icons.water_drop_outlined,
                 title: AppLocalizations.getString(
@@ -108,14 +99,16 @@ class BsTab extends StatelessWidget {
 
             return Scaffold(
               backgroundColor: Colors.transparent,
-              floatingActionButton: AppFab.compact(
-                icon: const Icon(Icons.add),
-                tooltip: AppLocalizations.getString(
-                  context,
-                  'vitals.addReading',
-                ),
-                onPressed: () => _startCapture(context),
-              ),
+              floatingActionButton: navigatorCard != null
+                  ? null
+                  : AppFab.compact(
+                      icon: const Icon(Icons.add),
+                      tooltip: AppLocalizations.getString(
+                        context,
+                        'vitals.addReading',
+                      ),
+                      onPressed: () => _startCapture(context),
+                    ),
               body: RefreshIndicator.adaptive(
                 onRefresh: () async {
                   context.read<VitalsBloc>().add(const LoadVitalsEvent());
@@ -135,6 +128,7 @@ class BsTab extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            ?navigatorCard,
                             LatestReadingCard(
                               kind: ReadingKind.bs,
                               classification: latest.classification,
@@ -209,14 +203,8 @@ class BsTab extends StatelessWidget {
         context,
         'vitals.readingTypePreMeal',
       ),
-      'hba1c' => AppLocalizations.getString(
-        context,
-        'vitals.readingTypeHba1c',
-      ),
-      _ => AppLocalizations.getString(
-        context,
-        'vitals.readingTypeUnknown',
-      ),
+      'hba1c' => AppLocalizations.getString(context, 'vitals.readingTypeHba1c'),
+      _ => AppLocalizations.getString(context, 'vitals.readingTypeUnknown'),
     };
   }
 

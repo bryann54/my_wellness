@@ -130,39 +130,60 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
       final blockingSlug = state.blockingSlug;
       return Scaffold(
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            children: [
-              if (blockingSlug != null)
-                Text(
-                  AppLocalizations.t(
-                    context,
-                    'assessment.otherAssessmentTitle',
-                  ),
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              Text(
-                state.errorMessage ??
-                    AppLocalizations.getString(
-                      context,
-                      'assessment.loadFailed',
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (blockingSlug != null) ...[
+                      Text(
+                        AppLocalizations.t(
+                          context,
+                          'assessment.otherAssessmentTitle',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    Text(
+                      state.errorMessage ??
+                          AppLocalizations.getString(
+                            context,
+                            'assessment.loadFailed',
+                          ),
+                      textAlign: TextAlign.center,
                     ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              if (blockingSlug != null)
-                AppPrimaryButton(
-                  onPressed: () => context.router.replace(
-                    AssessmentIntroRoute(slug: blockingSlug),
-                  ),
-                  label: AppLocalizations.t(context, 'assessment.resumeOther'),
+                    const SizedBox(height: AppSpacing.md),
+                    if (blockingSlug != null) ...[
+                      AppPrimaryButton(
+                        onPressed: () => context.router.replace(
+                          AssessmentIntroRoute(slug: blockingSlug),
+                        ),
+                        label: AppLocalizations.t(
+                          context,
+                          'assessment.resumeOther',
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    TextButton(
+                      onPressed: () => context.router.maybePop(),
+                      child: Text(
+                        AppLocalizations.t(
+                          context,
+                          'assessment.backToAssessments',
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
                 ),
-              TextButton(
-                onPressed: () => context.router.maybePop(),
-                child: Text(
-                  AppLocalizations.t(context, 'assessment.backToAssessments'),
-                ),
               ),
-            ],
+            ),
           ),
         ),
       );

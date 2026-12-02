@@ -4,10 +4,36 @@ import 'package:my_wellness/common/widgets/shimmer_box.dart';
 import 'package:my_wellness/features/account/data/models/health_profile_model.dart';
 import 'package:my_wellness/features/vitals/data/models/bp_reading_model.dart';
 import 'package:my_wellness/features/vitals/data/models/bs_reading_model.dart';
+import 'package:my_wellness/features/vitals/data/models/vitals_access_model.dart';
 import 'package:my_wellness/features/vitals/domain/entities/bmi_measurement.dart';
 import 'package:my_wellness/features/vitals/presentation/bloc/vitals_capture_bloc.dart';
 
 void main() {
+  test('Monitoring access distinguishes purchase from demo restriction', () {
+    final demo = VitalsAccessModel.fromJson({
+      'has_access': false,
+      'demo_restricted': true,
+      'state': 'demo_locked',
+    }).toEntity();
+    expect(demo.isDemoLocked, isTrue);
+    expect(demo.requiresMonitoring, isFalse);
+
+    final locked = VitalsAccessModel.fromJson({
+      'has_access': false,
+      'demo_restricted': false,
+      'state': 'locked',
+    }).toEntity();
+    expect(locked.requiresMonitoring, isTrue);
+
+    final open = VitalsAccessModel.fromJson({
+      'has_access': true,
+      'demo_restricted': true,
+      'state': 'open',
+    }).toEntity();
+    expect(open.isDemoLocked, isFalse);
+    expect(open.requiresMonitoring, isFalse);
+  });
+
   group('BMI contract', () {
     test('uses the exact reference category boundaries', () {
       BmiMeasurement at(double bmi) =>

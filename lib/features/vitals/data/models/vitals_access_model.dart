@@ -11,12 +11,15 @@ class VitalsAccessModel {
   @JsonKey(name: 'demo_restricted')
   final bool demoRestricted;
 
+  final String? state;
+
   @JsonKey(name: 'navigator_alerted_at')
   final String? navigatorAlertedAt;
 
   const VitalsAccessModel({
     required this.hasAccess,
     required this.demoRestricted,
+    this.state,
     this.navigatorAlertedAt,
   });
 
@@ -28,6 +31,7 @@ class VitalsAccessModel {
   VitalsAccess toEntity() => VitalsAccess(
     hasAccess: hasAccess,
     demoRestricted: demoRestricted,
+    state: state,
     navigatorAlertedAt: navigatorAlertedAt,
   );
 }

@@ -1,6 +1,7 @@
 {
   "appName": "my wellness",
   "common": {
+    "open": "Open",
     "hello": "Hello",
     "notifications": "Notifications",
     "weak": "Weak",
@@ -303,10 +304,11 @@
   "bmiAboveGuidance": "A BMI near 24.9 corresponds to approximately {high} kg. Weight difference: {difference} kg. An illustrative first milestone is {milestone} kg, about {remaining} kg body weight. Discuss goals with your clinician.",
   "navigatorWillCall": "A health navigator will call you",
   "navigatorRequestTitle": "Request a health navigator call",
-  "navigatorRequestReceived": "We have your request. A navigator will contact you shortly to help you get set up.",
-  "navigatorRestrictedBody": "Logging is restricted on this account. Request a call and a health navigator will help you get access.",
+  "navigatorRequestReceived": "A member of our team will call you within one business day to complete this for you over the phone.",
+  "navigatorRestrictedBody": "When you're ready to complete this assessment over the phone, let our team know.",
+  "navigatorNoAction": "Nothing else to do on your end for now.",
   "navigatorRequestSent": "Request sent",
-  "navigatorRequestCall": "Request a call",
+  "navigatorRequestCall": "Alert Health Navigator",
   "wellbeingQuestion": "Are you feeling unwell or experiencing general body weakness?",
   "unitKg": "kg",
   "unitCm": "cm",

@@ -1,6 +1,7 @@
 {
   "appName": "my wellness",
   "common": {
+    "open": "Fungua",
     "hello": "habari",
       "cancel": "Ghairi",
   "required": "Inahitajika",
@@ -303,10 +304,11 @@
   "bmiAboveGuidance": "BMI iliyo karibu na 24.9 inalingana na takribani kilo {high}. Tofauti ya uzito ni kilo {difference}. Hatua ya kwanza ya mfano ni kilo {milestone}, takribani kilo {remaining} za uzito wa mwili. Jadili malengo yako na mtoa huduma wako.",
   "navigatorWillCall": "Mwelekezaji wa afya atakupigia simu",
   "navigatorRequestTitle": "Omba simu kutoka kwa mwelekezaji wa afya",
-  "navigatorRequestReceived": "Tumepokea ombi lako. Mwelekezaji atawasiliana nawe hivi karibuni ili kukusaidia kuanza.",
-  "navigatorRestrictedBody": "Uwekaji wa vipimo umezuiwa kwenye akaunti hii. Omba simu na mwelekezaji wa afya atakusaidia kupata ufikiaji.",
+  "navigatorRequestReceived": "Mwanatimu wetu atakupigia simu ndani ya siku moja ya kazi ili kukamilisha tathmini hii.",
+  "navigatorRestrictedBody": "Ukiwa tayari kukamilisha tathmini hii kwa simu, ijulishe timu yetu.",
+  "navigatorNoAction": "Huhitaji kufanya chochote kingine kwa sasa.",
   "navigatorRequestSent": "Ombi limetumwa",
-  "navigatorRequestCall": "Omba simu",
+  "navigatorRequestCall": "Mjulishe mratibu wa huduma za afya",
   "wellbeingQuestion": "Je, unahisi mgonjwa au una udhaifu wa mwili kwa ujumla?",
   "unitKg": "kg",
   "unitCm": "cm",
