@@ -62,9 +62,7 @@ void main() async {
         ChangeNotifierProvider.value(value: localeProvider),
         ChangeNotifierProvider.value(value: themeProvider),
         BlocProvider(create: (_) => getIt<AuthBloc>()),
-        BlocProvider(
-          create: (_) => getIt<AccountBloc>()..add(FetchProfileEvent()),
-        ),
+        BlocProvider(create: (_) => getIt<AccountBloc>()),
         BlocProvider(create: (_) => getIt<AppLockBloc>()),
         BlocProvider(create: (_) => getIt<HomeBloc>()),
         BlocProvider(create: (_) => getIt<AssessmentsBloc>()),
@@ -135,10 +133,19 @@ class _MyAppState extends State<MyApp> {
           if (child == null) return const SizedBox.shrink();
           return BlocListener<AuthBloc, AuthState>(
             listenWhen: (prev, curr) =>
-                prev.status != curr.status &&
-                curr.status == AuthStatus.unauthenticated,
-            listener: (context, _) =>
-                context.read<AppLockBloc>().add(const AppLockReset()),
+                prev.user?.id != curr.user?.id ||
+                (prev.status != curr.status &&
+                    curr.status == AuthStatus.unauthenticated),
+            listener: (context, state) {
+              final account = context.read<AccountBloc>()
+                ..add(const ResetAccountEvent());
+              if (state.status == AuthStatus.authenticated) {
+                account.add(const FetchProfileEvent(force: false));
+              }
+              if (state.status == AuthStatus.unauthenticated) {
+                context.read<AppLockBloc>().add(const AppLockReset());
+              }
+            },
             child: AppLockGate(
               onLogout: () =>
                   context.read<AuthBloc>().add(const SignOutEvent()),

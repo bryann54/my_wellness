@@ -1,12 +1,12 @@
 # Next of kin
 
 <!-- guide-header:start -->
-> **Guide set `2026-11-16.b9b79a`.** Every file in this guide carries this same line.
+> **Guide set `2026-12-03.66c064`.** Every file in this guide carries this same line.
 >
 > **Related files you need open with this one:** `README.md` (shared conventions), `auth-and-signup.md`
 >
 > **AI agents, before building anything from this file:** check that you have each related
-> file and that its guide-set line reads exactly `2026-11-16.b9b79a`. If a file is missing or its line
+> file and that its guide-set line reads exactly `2026-12-03.66c064`. If a file is missing or its line
 > differs, stop and ask the developer for the current copy, naming the files you need (or
 > fetch them: `GET /api/mobile-guide/<filename>/`, README "Fetching this guide itself, over
 > HTTP"). Never fill a gap from memory or an older copy. Anything the app already shows that
@@ -68,12 +68,16 @@ described under "Screens" below.
   "code_expires_at": "2026-11-13T09:34:37+03:00",
   "code_locked": false,
   "accepted_at": null,
-  "created_at": "2026-11-06T09:34:37+03:00"
+  "created_at": "2026-11-06T09:34:37+03:00",
+  "bp_alerts_enabled": false
 }
 ```
 
 `status` is `pending` (invited, not yet accepted) or `active`. Ended grants aren't
 listed. Show `holder_digits` when it isn't null; it's only set while `pending`.
+`bp_alerts_enabled` is the next of kin's own choice to get a WhatsApp message each time
+the holder finishes a blood pressure check (see "Blood pressure messages" below); the
+holder only sees it.
 
 Offer **Send new code** on every `pending` grant, as web does, whatever
 `code_locked` says. `code_locked` is true after 5 wrong tries; web then also shows
@@ -97,7 +101,7 @@ channels, on activity and account-opened entries. Don't build the sentence in th
 The other fields are there if needed:
 - `who` is the next of kin's name or contact, or "A former next of kin".
 - `event` is one of `activity`, `accepted`, `declined`, `stepped_down`,
-  `session_started` or `session_ended`.
+  `session_started`, `session_ended`, `bp_alerts_on` or `bp_alerts_off`.
 - `verb` and `area` are only set for `activity`: `verb` is `viewed`, `updated`,
   `removed` or `downloaded`, and `area` is a plain-language area such as `vitals`,
   `assessments`, `medical history` or `annual wellness plan`.
@@ -115,9 +119,10 @@ The time next to each entry is `at` as a local date and time, e.g. "6 Nov 2026, 
 | `POST /api/next-of-kin/invitations/<token>/accept/` | `{holder_digits, kin_digits}` | `200`, Account |
 | `POST /api/next-of-kin/invitations/<token>/decline/` | | `204` |
 | `GET /api/next-of-kin/accounts/` | | `200`, list of Account |
+| `PATCH /api/next-of-kin/accounts/<id>/` | `{bp_alerts_enabled}` | `200`, Account |
 | `DELETE /api/next-of-kin/accounts/<id>/` | | `204` |
 
-**Account**: `{"id": "uuid", "holder_name": "Jane Doe", "accepted_at": "..."}`
+**Account**: `{"id": "uuid", "holder_name": "Jane Doe", "accepted_at": "...", "bp_alerts_enabled": false}`
 
 `holder_digits` and `kin_digits` are 3-digit strings. `holder_digits` comes from the
 holder, and `kin_digits` from the invitation message. `accept` is throttled at
@@ -140,6 +145,18 @@ If the invited person's account isn't confirmed, sign-in returns
 6-digit code first (see [`auth-and-signup.md`](./auth-and-signup.md)). That code is
 not `holder_digits` or `kin_digits`. Say so on the screen when an invitation token is
 being kept, and return to the invitation once they are signed in.
+
+### Blood pressure messages
+
+`PATCH /api/next-of-kin/accounts/<id>/` with `{"bp_alerts_enabled": true}` (or `false`)
+turns on (or off) a WhatsApp message to the next of kin each time the holder finishes a
+blood pressure check. It's the next of kin's own setting: call it from their own
+account, never while acting (`403 next_of_kin_not_allowed`). `404` (empty body) when the
+grant no longer allows access. The server tells the holder when it's turned on or off,
+adds it to their activity list and sends the messages; the app only shows the setting.
+
+The messages go to the WhatsApp number linked to the next of kin's account, so the app
+has nothing to send. A next of kin with no linked WhatsApp gets none.
 
 ## Using the account
 
@@ -209,9 +226,11 @@ see your records, log vitals, complete assessments and make payments for you."*
 - One box per Grant. The title is `name`, else `kin_name`, else the contacts. Under it,
   `phone` and `email` joined by " · ". A badge reads **"Waiting for them"**
   (`pending`) or **"Has access"** (`active`).
+- On an active grant with `bp_alerts_enabled`: *"Gets your blood pressure readings on
+  WhatsApp"* under the contacts.
 - On a pending grant with `holder_digits`: *"Your 3 digits. Tell them only when they
-  contact you."*, the digits in large type, then *"They received the other 3 digits and
-  a link. They need all 6 to accept."* When `code_locked` is true it adds *"Too many
+  contact you."*, the digits in large type, then *"They received a link and 3 digits of
+  their own. They can't accept without yours."* When `code_locked` is true it adds *"Too many
   wrong tries. Send a new code to continue."*
 - Buttons: **Send new code** (pending only; toast *"New code sent. Your digits have
   changed too."*, or the error / *"Could not send a new code"*) and **Cancel
@@ -236,7 +255,11 @@ the other 3 here, so they can only accept after speaking to you."*
 
 **"Accounts you can use"** (shown only when `GET /api/next-of-kin/accounts/` isn't
 empty), *"You are next of kin for these people."* One row per Account with
-`holder_name` and two buttons:
+`holder_name`, a checkbox **"Send me their blood pressure readings on WhatsApp"**
+(ticked from `bp_alerts_enabled`; changing it calls the `PATCH` above, success toasts
+*"We'll send you {holder_name}'s blood pressure readings on WhatsApp"* or *"Blood
+pressure messages turned off"*, failure the error or *"Could not change that"*), and two
+buttons:
 - **Open account** (see "Using the account"; failure toast: the error or *"Could not
   open this account"*).
 - **Stop**, which asks *"Stop being their next of kin?"* with **Yes, stop** / **Keep**.
@@ -286,4 +309,4 @@ login."* with **Go to my account**. It's a web link; the app doesn't need its ow
 
 ---
 
-Last verified against the code on 2026-11-09.
+Last verified against the code on 2026-11-22.

@@ -5,9 +5,14 @@ import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/features/health_profile/domain/entities/health_history.dart';
 
 class MeasurementsSection extends StatefulWidget {
-  const MeasurementsSection({super.key, required this.history});
+  const MeasurementsSection({
+    super.key,
+    required this.history,
+    this.embedded = false,
+  });
 
   final HealthHistory history;
+  final bool embedded;
 
   @override
   State<MeasurementsSection> createState() => _MeasurementsSectionState();
@@ -22,14 +27,8 @@ class _MeasurementsSectionState extends State<MeasurementsSection> {
   @override
   Widget build(BuildContext context) {
     final history = widget.history;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.xl,
-      ),
+    return _HistorySectionLayout(
+      embedded: widget.embedded,
       children: [
         _SectionIntro(
           title: _t(context, 'healthHistory.measurementsTitle'),
@@ -67,19 +66,18 @@ class _MeasurementsSectionState extends State<MeasurementsSection> {
 }
 
 class ClinicalSection extends StatelessWidget {
-  const ClinicalSection({super.key, required this.history});
+  const ClinicalSection({
+    super.key,
+    required this.history,
+    this.embedded = false,
+  });
 
   final HealthHistory history;
+  final bool embedded;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      AppSpacing.md,
-      AppSpacing.md,
-      AppSpacing.xl,
-    ),
+  Widget build(BuildContext context) => _HistorySectionLayout(
+    embedded: embedded,
     children: [
       _SectionIntro(
         title: _t(context, 'healthHistory.clinicalTitle'),
@@ -122,19 +120,18 @@ class ClinicalSection extends StatelessWidget {
 }
 
 class CareRecordsSection extends StatelessWidget {
-  const CareRecordsSection({super.key, required this.history});
+  const CareRecordsSection({
+    super.key,
+    required this.history,
+    this.embedded = false,
+  });
 
   final HealthHistory history;
+  final bool embedded;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      AppSpacing.md,
-      AppSpacing.md,
-      AppSpacing.xl,
-    ),
+  Widget build(BuildContext context) => _HistorySectionLayout(
+    embedded: embedded,
     children: [
       _SectionIntro(
         title: _t(context, 'healthHistory.careTitle'),
@@ -198,6 +195,36 @@ class CareRecordsSection extends StatelessWidget {
       _Footnote(text: _t(context, 'healthHistory.disclaimer')),
     ],
   );
+}
+
+class _HistorySectionLayout extends StatelessWidget {
+  const _HistorySectionLayout({required this.embedded, required this.children});
+
+  final bool embedded;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    const padding = EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      AppSpacing.md,
+      AppSpacing.md,
+      AppSpacing.xl,
+    );
+    return embedded
+        ? Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          )
+        : ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: padding,
+            children: children,
+          );
+  }
 }
 
 class _MeasurementSummary extends StatelessWidget {

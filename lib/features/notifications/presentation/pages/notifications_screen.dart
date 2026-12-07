@@ -2,10 +2,10 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/res/app_spacing.dart';
 import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/appbar/custom_app_bar.dart';
+import 'package:my_wellness/features/account/presentation/pages/settings_screen.dart';
 import 'package:my_wellness/features/notifications/presentation/bloc/notifications_bloc.dart';
 import 'package:my_wellness/features/notifications/presentation/notifications_empty_state.dart';
 
@@ -45,7 +45,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     context,
                     'notifications.manageTooltip',
                   ),
-                  onPressed: () => context.router.push(const SettingsRoute()),
+                  onPressed: () => context.router.root.pushPath(
+                    AccountSettingsSection.notifications.location,
+                  ),
                   icon: const Icon(Icons.tune_rounded),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -114,7 +116,7 @@ class _PushOffBanner extends StatelessWidget {
                   Text(
                     AppLocalizations.getString(
                       context,
-                      'notifications.pushOffTitle',
+                      'notifications.offTitle',
                     ),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
@@ -125,7 +127,7 @@ class _PushOffBanner extends StatelessWidget {
                   Text(
                     AppLocalizations.getString(
                       context,
-                      'notifications.pushOffBody',
+                      'notifications.offSubtitle',
                     ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: cs.onSurfaceVariant,
@@ -135,11 +137,13 @@ class _PushOffBanner extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () => context.router.push(const SettingsRoute()),
+              onPressed: () => context.read<NotificationsBloc>().add(
+                const OpenNotificationSettingsEvent(),
+              ),
               child: Text(
                 AppLocalizations.getString(
                   context,
-                  'notifications.manageInSettings',
+                  'notifications.openSettings',
                 ),
               ),
             ),

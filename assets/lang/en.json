@@ -2,6 +2,7 @@
   "appName": "my wellness",
   "common": {
     "open": "Open",
+    "available": "Available",
     "hello": "Hello",
     "notifications": "Notifications",
     "weak": "Weak",
@@ -662,7 +663,10 @@
     "nameInvalidCharacters": "Name contains unsupported characters.",
     "nationalIdRequired": "Enter your ID number.",
     "nationalIdInvalid": "Enter a valid ID number.",
+    "nationalIdInvalidLength": "Enter an ID number between 4 and 20 characters.",
     "passwordRequirements": "Use upper and lowercase letters, a number and a special character.",
+    "passwordStrength": "Password strength: {strength}",
+    "inputHint": "Type your message",
     "verifiedIdNotice": "Your verified ID details cannot be changed here.",
      "title": "mywellness Sign up",
     
@@ -832,6 +836,8 @@
 
   },
  "notifications": {
+    "pushToggleTitle": "Push notifications on this device",
+    "pushToggleSub": "Use your phone’s app settings to allow or disable notifications.",
     "blockedTitle": "Notifications are blocked",
     "blockedBody": "Enable notifications in your device settings to receive reminders.",
     "emptyTitle": "No notifications yet",
@@ -850,7 +856,16 @@
   "preferencesSaved": "Notification choices saved.",
   "saveChoices": "Save choices"
   },
+  "webview": {
+    "failedToLoad": "We couldn’t load this page."
+  },
   "settings": {
+    "accountTitle": "Account settings",
+    "general": "General",
+    "nextOfKin": "Next of kin",
+    "dangerZone": "Danger zone",
+    "privacyAndData": "Privacy & your data",
+    "backToGeneral": "Back to general",
     "title": "Settings",
     "profile": "Profile",
     "manageAccount": "Manage your account",
@@ -1203,6 +1218,7 @@
     "requesting": "Requesting…",
     "refreshFromDha": "Refresh from DHA",
     "requestDhaConsent": "Request DHA consent",
+    "continueLinking": "Continue linking",
     "dateUnavailable": "a later time",
     "refreshFailed": "The latest refresh failed. Previously loaded records are still shown.",
     "loadFailedTitle": "Medical history is unavailable",

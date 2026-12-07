@@ -324,10 +324,7 @@ class _Body extends StatelessWidget {
               },
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: Text(
-                AppLocalizations.getString(
-                  context,
-                  'vitals.logAnotherReading',
-                ),
+                AppLocalizations.getString(context, 'vitals.logAnotherReading'),
               ),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
@@ -343,10 +340,7 @@ class _Body extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             AppPrimaryButton(
               onPressed: () => _returnToVitals(context),
-              label: AppLocalizations.getString(
-                context,
-                'vitals.backToVitals',
-              ),
+              label: AppLocalizations.getString(context, 'vitals.backToVitals'),
             ),
           ],
         ),

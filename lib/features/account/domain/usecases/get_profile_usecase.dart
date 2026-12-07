@@ -11,7 +11,10 @@ class GetProfileUsecase implements UseCase<HealthProfile, NoParams> {
   GetProfileUsecase(this._repository);
 
   @override
-  Future<Either<Failure, HealthProfile>> call(NoParams params) async {
-    return await _repository.getProfile();
+  Future<Either<Failure, HealthProfile>> call(
+    NoParams params, {
+    bool raw = false,
+  }) async {
+    return await _repository.getProfile(raw: raw);
   }
 }

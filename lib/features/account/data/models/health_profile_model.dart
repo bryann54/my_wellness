@@ -163,6 +163,15 @@ class HealthProfileModel {
   @JsonKey(name: 'national_id_number', fromJson: _stringOrNullFromJson)
   final String? nationalIdNumber;
 
+  @JsonKey(name: 'national_id_type', fromJson: _stringFromJson)
+  final String nationalIdType;
+
+  @JsonKey(name: 'national_id_country', fromJson: _stringFromJson)
+  final String nationalIdCountry;
+
+  @JsonKey(name: 'profile_progress')
+  final Map<String, dynamic>? profileProgress;
+
   @JsonKey(name: 'analytics_opt_out', fromJson: _boolFromJson)
   final bool analyticsOptOut;
 
@@ -206,6 +215,9 @@ class HealthProfileModel {
     this.shaNumber = '',
     this.shaEligibilityCheckable = false,
     this.nationalIdNumber,
+    this.nationalIdType = '',
+    this.nationalIdCountry = '',
+    this.profileProgress,
     this.analyticsOptOut = false,
     this.shaDataSharingConsent = false,
   });
@@ -252,6 +264,17 @@ class HealthProfileModel {
     shaNumber: shaNumber,
     shaEligibilityCheckable: shaEligibilityCheckable,
     nationalIdNumber: nationalIdNumber,
+    nationalIdType: nationalIdType,
+    nationalIdCountry: nationalIdCountry,
+    progress: switch (profileProgress) {
+      {
+        'filled': final int filled,
+        'total': final int total,
+        'percent': final int percent,
+      } =>
+        (filled: filled, total: total, percent: percent),
+      _ => null,
+    },
     analyticsOptOut: analyticsOptOut,
     shaDataSharingConsent: shaDataSharingConsent,
   );

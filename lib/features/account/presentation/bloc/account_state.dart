@@ -16,6 +16,11 @@ enum AccountStatus {
 class AccountState extends Equatable {
   final AccountStatus status;
   final HealthProfile? profile;
+
+  /// The unmasked account-settings snapshot, separate from the vitals profile.
+  final HealthProfile? settingsProfile;
+  final AccountStatus settingsStatus;
+  final String? settingsError;
   final String? errorMessage;
   final String? successMessage;
   final String currentLang;
@@ -23,6 +28,9 @@ class AccountState extends Equatable {
   const AccountState({
     this.status = AccountStatus.initial,
     this.profile,
+    this.settingsProfile,
+    this.settingsStatus = AccountStatus.initial,
+    this.settingsError,
     this.errorMessage,
     this.successMessage,
     this.currentLang = 'en',
@@ -31,6 +39,10 @@ class AccountState extends Equatable {
   AccountState copyWith({
     AccountStatus? status,
     HealthProfile? profile,
+    HealthProfile? settingsProfile,
+    AccountStatus? settingsStatus,
+    String? settingsError,
+    bool clearSettingsError = false,
     String? errorMessage,
     String? successMessage,
     String? currentLang,
@@ -40,6 +52,11 @@ class AccountState extends Equatable {
     return AccountState(
       status: status ?? this.status,
       profile: profile ?? this.profile,
+      settingsProfile: settingsProfile ?? this.settingsProfile,
+      settingsStatus: settingsStatus ?? this.settingsStatus,
+      settingsError: clearSettingsError
+          ? null
+          : (settingsError ?? this.settingsError),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       successMessage: clearSuccess
           ? null
@@ -52,6 +69,9 @@ class AccountState extends Equatable {
   List<Object?> get props => [
     status,
     profile,
+    settingsProfile,
+    settingsStatus,
+    settingsError,
     errorMessage,
     successMessage,
     currentLang,

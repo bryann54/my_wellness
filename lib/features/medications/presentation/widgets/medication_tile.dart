@@ -130,9 +130,7 @@ class _RefillBanner extends StatelessWidget {
     final accent = overdue ? cs.error : const Color(0xFFF59E0B);
     final text = AppLocalizations.t(
       context,
-      overdue
-          ? 'medications.refillOverdue'
-          : 'medications.refillDueSoon',
+      overdue ? 'medications.refillOverdue' : 'medications.refillDueSoon',
       {'date': _fmtDate(medication.refillDueDate!)},
     );
 
@@ -358,11 +356,10 @@ class _Header extends StatelessWidget {
         context,
         'medications.frequencyThreeTimesDaily',
       ),
-      'four_times_daily' =>
-        AppLocalizations.getString(
-          context,
-          'medications.frequencyFourTimesDaily',
-        ),
+      'four_times_daily' => AppLocalizations.getString(
+        context,
+        'medications.frequencyFourTimesDaily',
+      ),
       'weekly' => AppLocalizations.getString(
         context,
         'medications.frequencyWeekly',

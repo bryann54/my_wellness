@@ -4,7 +4,7 @@ import 'package:my_wellness/core/errors/failures.dart';
 import 'package:my_wellness/features/account/domain/entities/health_profile.dart';
 
 abstract class AccountRepository {
-  Future<Either<Failure, HealthProfile>> getProfile();
+  Future<Either<Failure, HealthProfile>> getProfile({bool raw = false});
   Future<Either<Failure, HealthProfile>> updateProfile(
     Map<String, dynamic> data,
   );

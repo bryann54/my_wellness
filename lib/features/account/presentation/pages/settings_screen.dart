@@ -1,18 +1,41 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-
-import 'package:my_wellness/common/notifiers/locale_provider.dart';
-import 'package:my_wellness/common/notifiers/theme_provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:my_wellness/common/res/app_spacing.dart';
 import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/account_section_card.dart';
+import 'package:my_wellness/common/widgets/app_snackbar.dart';
 import 'package:my_wellness/common/widgets/appbar/custom_app_bar.dart';
 import 'package:my_wellness/features/account/presentation/bloc/account_bloc.dart';
-import 'package:my_wellness/features/account/presentation/widgets/dialogs/delete_account_dialog.dart';
-import 'package:my_wellness/features/account/presentation/widgets/dialogs/logout_dialog.dart';
+import 'package:my_wellness/features/account/presentation/widgets/account_settings_actions.dart';
 import 'package:my_wellness/features/account/presentation/widgets/menu_item_tile.dart';
+import 'package:my_wellness/features/account/presentation/widgets/next_of_kin_panel.dart';
+import 'package:my_wellness/features/account/presentation/widgets/profile_details/editable_details_section.dart';
+import 'package:my_wellness/features/account/presentation/widgets/profile_details/profile_details_shimmer.dart';
+import 'package:my_wellness/features/account/presentation/widgets/profile_details/profile_section_card.dart';
+import 'package:my_wellness/features/notifications/presentation/bloc/notifications_bloc.dart';
 import 'package:my_wellness/features/notifications/presentation/widgets/notification_permission_sheet.dart';
+
+enum AccountSettingsSection {
+  profile('general', 'profile.detailsTitle', Icons.person_outline_rounded),
+  security('security', 'settings.security', Icons.lock_outline_rounded),
+  notifications(
+    'notifications',
+    'settings.notifications',
+    Icons.notifications_none_rounded,
+  ),
+  nextOfKin('next-of-kin', 'settings.nextOfKin', Icons.people_outline_rounded),
+  privacy('privacy', 'settings.privacyAndData', Icons.shield_outlined),
+  danger('danger', 'settings.dangerZone', Icons.warning_amber_rounded);
+
+  const AccountSettingsSection(this.pathValue, this.label, this.icon);
+
+  final String pathValue;
+  final String label;
+  final IconData icon;
+
+  String get location => '/account?tab=$pathValue';
+}
 
 @RoutePage()
 class SettingsScreen extends StatelessWidget {
@@ -20,310 +43,172 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          CustomAppBar(
-            title: AppLocalizations.getString(context, 'settings.title'),
-            isHome: false,
-          ),
-          SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _SectionLabel(
-                  label: AppLocalizations.getString(
-                    context,
-                    'settings.sectionPreferences',
-                  ),
-                ),
-                AccountSectionCard(
-                  children: [
-                    MenuItemTile(
-                      icon: Icons.translate_rounded,
-                      title: AppLocalizations.getString(
-                        context,
-                        'settings.language',
-                      ),
-                      subtitle: AppLocalizations.getString(
-                        context,
-                        'settings.languageSub',
-                      ),
-                      onTap: () => _pickLanguage(context),
-                    ),
-                    const AccountSectionDivider(),
-                    Consumer<ThemeProvider>(
-                      builder: (context, theme, _) => MenuItemTile(
-                        icon: Icons.dark_mode_outlined,
-                        title: AppLocalizations.getString(
-                          context,
-                          'settings.theme',
-                        ),
-                        subtitle: _themeLabel(context, theme.mode),
-                        onTap: () => _pickTheme(context),
-                      ),
-                    ),
-                    const AccountSectionDivider(),
-                    MenuItemTile(
-                      icon: Icons.notifications_none_rounded,
-                      title: AppLocalizations.getString(
-                        context,
-                        'settings.alertPreferences',
-                      ),
-                      subtitle: AppLocalizations.getString(
-                        context,
-                        'settings.alertPreferencesSub',
-                      ),
-                      onTap: () => NotificationPermissionSheet.show(context),
-                    ),
-                    const AccountSectionDivider(),
-                    MenuItemTile(
-                      icon: Icons.lock_outline_rounded,
-                      title: AppLocalizations.getString(
-                        context,
-                        'settings.security',
-                      ),
-                      subtitle: AppLocalizations.getString(
-                        context,
-                        'settings.securitySub',
-                      ),
-                      onTap: () {
-                        // TODO: push SecuritySettingsRoute()
-                      },
-                    ),
-                  ],
-                ),
-
-                _SectionLabel(
-                  label: AppLocalizations.getString(
-                    context,
-                    'settings.sectionAccount',
-                  ),
-                ),
-                AccountSectionCard(
-                  children: [
-                    MenuItemTile(
-                      icon: Icons.privacy_tip_outlined,
-                      title: AppLocalizations.getString(
-                        context,
-                        'settings.privacy',
-                      ),
-                      subtitle: AppLocalizations.getString(
-                        context,
-                        'settings.privacySub',
-                      ),
-                      onTap: () {
-                        // TODO: push PrivacySettingsRoute()
-                      },
-                    ),
-                    const AccountSectionDivider(),
-                    MenuItemTile(
-                      icon: Icons.logout_rounded,
-                      title: AppLocalizations.getString(context, 'auth.logout'),
-                      subtitle: AppLocalizations.getString(
-                        context,
-                        'auth.logOutSub',
-                      ),
-                      onTap: () => LogoutDialog.show(context),
-                    ),
-                  ],
-                ),
-
-                _SectionLabel(
-                  label: AppLocalizations.getString(
-                    context,
-                    'settings.sectionSupport',
-                  ),
-                ),
-                AccountSectionCard(
-                  children: [
-                    MenuItemTile(
-                      icon: Icons.info_outline_rounded,
-                      title: AppLocalizations.getString(
-                        context,
-                        'settings.about',
-                      ),
-                      subtitle: AppLocalizations.getString(
-                        context,
-                        'settings.aboutSub',
-                      ),
-                      onTap: () {
-                        // TODO: push AboutRoute()
-                      },
-                    ),
-                    const AccountSectionDivider(),
-                    MenuItemTile(
-                      icon: Icons.delete_outline_rounded,
-                      title: AppLocalizations.getString(
-                        context,
-                        'settings.deleteAccount',
-                      ),
-                      subtitle: AppLocalizations.getString(
-                        context,
-                        'settings.deleteAccountSub',
-                      ),
-                      iconColor: cs.error,
-                      titleColor: cs.error,
-                      onTap: () => DeleteAccountDialog.show(context),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: AppSpacing.xxl),
-              ],
+    final tab = context.routeData.queryParams.optString('tab');
+    for (final section in AccountSettingsSection.values) {
+      if (section.pathValue == tab) {
+        return AccountSettingsSectionScreen(
+          key: ValueKey(section),
+          section: section,
+        );
+      }
+    }
+    final sections = AccountSettingsSection.values.where(
+      (section) => section != AccountSettingsSection.profile,
+    );
+    return _AccountPage(
+      title: AppLocalizations.t(context, 'settings.accountTitle'),
+      child: AccountSectionCard(
+        margin: EdgeInsets.zero,
+        children: [
+          for (final (index, section) in sections.indexed) ...[
+            if (index > 0) const AccountSectionDivider(),
+            MenuItemTile(
+              icon: section.icon,
+              title: AppLocalizations.t(context, section.label),
+              onTap: () => context.router.root.pushPath(section.location),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
+}
 
-  String _themeLabel(BuildContext context, ThemeMode mode) => switch (mode) {
-    ThemeMode.light => AppLocalizations.getString(
-      context,
-      'settings.themeLight',
-    ),
-    ThemeMode.dark => AppLocalizations.getString(context, 'settings.themeDark'),
-    ThemeMode.system => AppLocalizations.getString(
-      context,
-      'settings.themeSystem',
-    ),
-  };
+class AccountSettingsSectionScreen extends StatefulWidget {
+  const AccountSettingsSectionScreen({super.key, required this.section});
 
-  Future<void> _pickLanguage(BuildContext context) async {
-    final provider = Provider.of<LocaleProvider>(context, listen: false);
-    final current = provider.locale.languageCode;
+  final AccountSettingsSection section;
 
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _sheetHandle(context),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              AppLocalizations.getString(context, 'settings.language'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            RadioListTile<String>(
-              value: 'en',
-              groupValue: current,
-              title: Text(
-                AppLocalizations.getString(context, 'language.english'),
-              ),
-              onChanged: (v) => Navigator.of(context).pop(v),
-            ),
-            RadioListTile<String>(
-              value: 'sw',
-              groupValue: current,
-              title: Text(
-                AppLocalizations.getString(context, 'language.swahili'),
-              ),
-              onChanged: (v) => Navigator.of(context).pop(v),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-        ),
-      ),
-    );
+  @override
+  State<AccountSettingsSectionScreen> createState() =>
+      _AccountSettingsSectionScreenState();
+}
 
-    if (picked != null && context.mounted) {
-      provider.setLocale(Locale(picked));
-      context.read<AccountBloc>().add(ChangeLanguageEvent(langCode: picked));
+class _AccountSettingsSectionScreenState
+    extends State<AccountSettingsSectionScreen> {
+  @override
+  void initState() {
+    super.initState();
+    switch (widget.section) {
+      case AccountSettingsSection.profile:
+      case AccountSettingsSection.privacy:
+        context.read<AccountBloc>().add(
+          const FetchProfileEvent(raw: true, force: false),
+        );
+      case AccountSettingsSection.notifications:
+        context.read<NotificationsBloc>()
+          ..add(const RefreshPermissionEvent())
+          ..add(const LoadNotificationPreferencesEvent());
+      default:
+        break;
     }
   }
 
-  Future<void> _pickTheme(BuildContext context) async {
-    final provider = Provider.of<ThemeProvider>(context, listen: false);
-    final current = provider.mode;
-
-    final picked = await showModalBottomSheet<ThemeMode>(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _sheetHandle(context),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              AppLocalizations.getString(context, 'settings.theme'),
-              style: Theme.of(context).textTheme.titleMedium,
+  @override
+  Widget build(BuildContext context) {
+    final section = widget.section;
+    return BlocProvider.value(
+      value: context.read<AccountBloc>(),
+      child: _AccountPage(
+        title: AppLocalizations.t(context, section.label),
+        child: switch (section) {
+          AccountSettingsSection.profile => const _ProfileDetails(),
+          AccountSettingsSection.notifications =>
+            const NotificationPermissionSheet(embedded: true),
+          AccountSettingsSection.nextOfKin => const NextOfKinPanel(),
+          _ => AccountSettingsActions(
+            section: switch (section) {
+              AccountSettingsSection.security => 'Security',
+              AccountSettingsSection.privacy => 'Privacy & your data',
+              _ => 'Danger zone',
+            },
+            onReviewSessions: () => context.router.root.pushPath(
+              AccountSettingsSection.danger.location,
             ),
-            const SizedBox(height: AppSpacing.sm),
-            RadioListTile<ThemeMode>(
-              value: ThemeMode.light,
-              groupValue: current,
-              title: Text(
-                AppLocalizations.getString(context, 'settings.themeLight'),
-              ),
-              onChanged: (v) => Navigator.of(context).pop(v),
-            ),
-            RadioListTile<ThemeMode>(
-              value: ThemeMode.dark,
-              groupValue: current,
-              title: Text(
-                AppLocalizations.getString(context, 'settings.themeDark'),
-              ),
-              onChanged: (v) => Navigator.of(context).pop(v),
-            ),
-            RadioListTile<ThemeMode>(
-              value: ThemeMode.system,
-              groupValue: current,
-              title: Text(
-                AppLocalizations.getString(context, 'settings.themeSystem'),
-              ),
-              onChanged: (v) => Navigator.of(context).pop(v),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-        ),
+          ),
+        },
       ),
     );
-
-    if (picked != null && context.mounted) {
-      await provider.setMode(picked);
-    }
   }
+}
 
-  Widget _sheetHandle(BuildContext context) => Container(
-    width: 36,
-    height: 4,
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.15),
-      borderRadius: BorderRadius.circular(2),
+class _AccountPage extends StatelessWidget {
+  const _AccountPage({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: CustomScrollView(
+      slivers: [
+        CustomAppBar(title: title),
+        SliverSafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.lg,
+          ),
+          sliver: SliverToBoxAdapter(child: child),
+        ),
+      ],
     ),
   );
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
-
-  final String label;
+class _ProfileDetails extends StatelessWidget {
+  const _ProfileDetails();
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.sm,
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BlocConsumer<AccountBloc, AccountState>(
+    listenWhen: (previous, current) =>
+        previous.settingsStatus != current.settingsStatus,
+    listener: (context, state) {
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      if (state.settingsStatus == AccountStatus.updated) {
+        AppSnackbar.success(context, 'Account details updated');
+      } else if (state.settingsStatus == AccountStatus.error &&
+          state.settingsError != null) {
+        AppSnackbar.error(context, state.settingsError!);
+      }
+    },
+    builder: (context, state) {
+      final profile = state.settingsProfile;
+      if (profile != null) {
+        final progress = profile.progress;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (MediaQuery.sizeOf(context).width >= 760 &&
+                progress != null) ...[
+              ProfileSectionCard(
+                icon: Icons.person_outline_rounded,
+                title: 'Your profile progress',
+                subtitle:
+                    '${progress.filled} of ${progress.total} fields · ${progress.percent}%',
+                children: [
+                  LinearProgressIndicator(
+                    value: progress.percent.clamp(0, 100) / 100,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            EditableDetailsSection(profile: profile),
+          ],
+        );
+      }
+      if (state.settingsStatus == AccountStatus.error) {
+        return TextButton(
+          onPressed: () => context.read<AccountBloc>().add(
+            const FetchProfileEvent(raw: true),
+          ),
+          child: Text(AppLocalizations.t(context, 'common.retry')),
+        );
+      }
+      return const ProfileDetailsShimmer();
+    },
+  );
 }

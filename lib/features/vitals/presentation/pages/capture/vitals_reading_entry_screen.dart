@@ -273,18 +273,12 @@ class _PreviewChip extends StatelessWidget {
         context,
         'vitals.classificationElevated',
       ),
-      'blue' => AppLocalizations.getString(
-        context,
-        'vitals.classificationLow',
-      ),
+      'blue' => AppLocalizations.getString(context, 'vitals.classificationLow'),
       'green' => AppLocalizations.getString(
         context,
         'vitals.classificationInRange',
       ),
-      _ => AppLocalizations.getString(
-        context,
-        'vitals.classificationUnknown',
-      ),
+      _ => AppLocalizations.getString(context, 'vitals.classificationUnknown'),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -28,6 +30,11 @@ class ApiClient {
           connectTimeout: const Duration(seconds: 30),
           receiveTimeout: const Duration(seconds: 30),
           contentType: Headers.jsonContentType,
+          headers: {
+            if (dotenv.isInitialized &&
+                (dotenv.env['MOBILE_CLIENT_SECRET'] ?? '').isNotEmpty)
+              'X-Mobile-Client-Secret': dotenv.env['MOBILE_CLIENT_SECRET'],
+          },
         ),
       ) {
     _dio.interceptors.addAll([
@@ -122,7 +129,14 @@ class ApiClient {
   }
 
   Exception _handleDioError(DioException e) {
-    final data = e.response?.data;
+    var data = e.response?.data;
+    if (data is List<int>) {
+      try {
+        data = jsonDecode(utf8.decode(data));
+      } on FormatException {
+        data = null;
+      }
+    }
     final message = _extractMessage(data);
 
     if (e.type == DioExceptionType.connectionError ||

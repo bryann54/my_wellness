@@ -1,12 +1,12 @@
 # Health Records & DHA Shared Health Record (SHR)
 
 <!-- guide-header:start -->
-> **Guide set `2026-11-16.b9b79a`.** Every file in this guide carries this same line.
+> **Guide set `2026-12-03.66c064`.** Every file in this guide carries this same line.
 >
 > **Related files you need open with this one:** `README.md` (shared conventions), `account-and-profile.md`, `auth-and-signup.md`, `bookings-and-consultations.md`, `next-of-kin.md`, `push-notifications.md`, `vitals-medications-appointments.md`
 >
 > **AI agents, before building anything from this file:** check that you have each related
-> file and that its guide-set line reads exactly `2026-11-16.b9b79a`. If a file is missing or its line
+> file and that its guide-set line reads exactly `2026-12-03.66c064`. If a file is missing or its line
 > differs, stop and ask the developer for the current copy, naming the files you need (or
 > fetch them: `GET /api/mobile-guide/<filename>/`, README "Fetching this guide itself, over
 > HTTP"). Never fill a gap from memory or an older copy. Anything the app already shows that

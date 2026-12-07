@@ -188,10 +188,7 @@ class _AddMedicationBodyState extends State<_AddMedicationBody> {
             context,
             scan.message?.trim().isNotEmpty == true
                 ? scan.message!
-                : AppLocalizations.getString(
-                    context,
-                    'medications.scanAdded',
-                  ),
+                : AppLocalizations.getString(context, 'medications.scanAdded'),
           );
           context.router.maybePop();
           return;
@@ -391,14 +388,8 @@ class _AddMedicationBodyState extends State<_AddMedicationBody> {
       children: [
         SoftInput(
           controller: _searchCtrl,
-          label: AppLocalizations.getString(
-            context,
-            'medications.searchLabel',
-          ),
-          hint: AppLocalizations.getString(
-            context,
-            'medications.searchHint',
-          ),
+          label: AppLocalizations.getString(context, 'medications.searchLabel'),
+          hint: AppLocalizations.getString(context, 'medications.searchHint'),
           prefixIcon: const Icon(Icons.search_rounded, size: 20),
         ),
         if (_searching)
@@ -547,10 +538,7 @@ class _AddMedicationBodyState extends State<_AddMedicationBody> {
                   'medications.dosageHint',
                 ),
                 validator: (v) => (v == null || v.trim().isEmpty)
-                    ? AppLocalizations.getString(
-                        context,
-                        'validation.required',
-                      )
+                    ? AppLocalizations.getString(context, 'validation.required')
                     : null,
               ),
             ),
@@ -627,27 +615,18 @@ class _AddMedicationBodyState extends State<_AddMedicationBody> {
         const SizedBox(height: AppSpacing.md),
         SoftDropdown<String>(
           value: _dosageForm,
-          label: AppLocalizations.getString(
-            context,
-            'medications.dosageForm',
-          ),
+          label: AppLocalizations.getString(context, 'medications.dosageForm'),
           items: [
             DropdownMenuItem(
               value: 'tablet',
               child: Text(
-                AppLocalizations.getString(
-                  context,
-                  'medications.formTablet',
-                ),
+                AppLocalizations.getString(context, 'medications.formTablet'),
               ),
             ),
             DropdownMenuItem(
               value: 'capsule',
               child: Text(
-                AppLocalizations.getString(
-                  context,
-                  'medications.formCapsule',
-                ),
+                AppLocalizations.getString(context, 'medications.formCapsule'),
               ),
             ),
             DropdownMenuItem(
@@ -668,10 +647,7 @@ class _AddMedicationBodyState extends State<_AddMedicationBody> {
             DropdownMenuItem(
               value: 'inhaler',
               child: Text(
-                AppLocalizations.getString(
-                  context,
-                  'medications.formInhaler',
-                ),
+                AppLocalizations.getString(context, 'medications.formInhaler'),
               ),
             ),
             DropdownMenuItem(
@@ -939,10 +915,7 @@ class _AddMedicationBodyState extends State<_AddMedicationBody> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                AppLocalizations.getString(
-                  context,
-                  'medications.noReminders',
-                ),
+                AppLocalizations.getString(context, 'medications.noReminders'),
                 style: GoogleFonts.poppins(
                   fontSize: 12.5,
                   color: cs.onSurface.withValues(alpha: 0.55),

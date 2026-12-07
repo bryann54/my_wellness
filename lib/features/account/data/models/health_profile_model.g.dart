@@ -82,6 +82,13 @@ HealthProfileModel _$HealthProfileModelFromJson(Map<String, dynamic> json) =>
           ? false
           : _boolFromJson(json['sha_eligibility_checkable']),
       nationalIdNumber: _stringOrNullFromJson(json['national_id_number']),
+      nationalIdType: json['national_id_type'] == null
+          ? ''
+          : _stringFromJson(json['national_id_type']),
+      nationalIdCountry: json['national_id_country'] == null
+          ? ''
+          : _stringFromJson(json['national_id_country']),
+      profileProgress: json['profile_progress'] as Map<String, dynamic>?,
       analyticsOptOut: json['analytics_opt_out'] == null
           ? false
           : _boolFromJson(json['analytics_opt_out']),
@@ -128,6 +135,9 @@ Map<String, dynamic> _$HealthProfileModelToJson(HealthProfileModel instance) =>
       'sha_number': instance.shaNumber,
       'sha_eligibility_checkable': instance.shaEligibilityCheckable,
       'national_id_number': instance.nationalIdNumber,
+      'national_id_type': instance.nationalIdType,
+      'national_id_country': instance.nationalIdCountry,
+      'profile_progress': instance.profileProgress,
       'analytics_opt_out': instance.analyticsOptOut,
       'sha_data_sharing_consent': instance.shaDataSharingConsent,
     };

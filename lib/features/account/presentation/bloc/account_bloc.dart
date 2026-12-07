@@ -23,6 +23,10 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   final DeleteAccountUseCase _deleteAccount;
   final CancelAccountDeletionUseCase _cancelDeletion;
   final ExportDataUseCase _exportData;
+  final _profileRequests = <bool>{};
+  final _pendingProfileRefresh = <bool>{};
+  int _sessionGeneration = 0;
+  int _profileRevision = 0;
   // final SubscriptionsBloc _subscriptionsBloc;
   // final AuthBloc _authBloc;
 
@@ -36,6 +40,12 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     // this._authBloc,
   ) : super(const AccountState()) {
     on<FetchProfileEvent>(_onFetchProfile);
+    on<ResetAccountEvent>((_, emit) {
+      _sessionGeneration++;
+      _profileRequests.clear();
+      _pendingProfileRefresh.clear();
+      emit(AccountState(currentLang: state.currentLang));
+    });
     on<UpdateProfileEvent>(_onUpdateProfile);
     on<ChangeLanguageEvent>(_onChangeLanguage);
     on<DeleteAccountEvent>(_onDeleteAccount);
@@ -56,55 +66,116 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     FetchProfileEvent event,
     Emitter<AccountState> emit,
   ) async {
-    emit(state.copyWith(status: AccountStatus.loading, clearError: true));
-    final result = await _getProfile(NoParams());
-    result.fold(
-      (f) => emit(
-        state.copyWith(
-          status: AccountStatus.error,
-          errorMessage: mapFailure(f),
-        ),
-      ),
-      (profile) {
-        // RC init is keyed on the auth user's id, not on the health profile.
-        // if (_subscriptionsBloc.state.status == SubscriptionStatus.initial) {
-        //   final userId = _authBloc.state.user?.id;
-        //   if (userId != null && userId.isNotEmpty) {
-        //     debugPrint('RC init from AccountBloc with user id: $userId');
-        //     _subscriptionsBloc.add(InitializeRC(userId));
-        //   }
-        // }
-        emit(state.copyWith(status: AccountStatus.loaded, profile: profile));
-      },
+    final raw = event.raw;
+    final cached = raw ? state.settingsProfile : state.profile;
+    if (!event.force && cached != null) return;
+    if (!_profileRequests.add(raw)) {
+      if (event.force) _pendingProfileRefresh.add(raw);
+      return;
+    }
+    final generation = _sessionGeneration;
+    final revision = _profileRevision;
+    emit(
+      raw
+          ? state.copyWith(
+              settingsStatus: AccountStatus.loading,
+              clearSettingsError: true,
+            )
+          : state.copyWith(
+              status: AccountStatus.loading,
+              clearError: true,
+              clearSuccess: true,
+            ),
     );
+    try {
+      final result = await _getProfile(NoParams(), raw: raw);
+      if (generation != _sessionGeneration || emit.isDone) return;
+      if (revision != _profileRevision) {
+        // A save completed after this read started.
+        if (!raw) _pendingProfileRefresh.add(raw);
+        return;
+      }
+      result.fold(
+        (failure) => emit(
+          raw
+              ? state.copyWith(
+                  settingsStatus: AccountStatus.error,
+                  settingsError: mapFailure(failure),
+                )
+              : state.copyWith(
+                  status: AccountStatus.error,
+                  errorMessage: mapFailure(failure),
+                ),
+        ),
+        (profile) => emit(
+          raw
+              ? state.copyWith(
+                  settingsStatus: AccountStatus.loaded,
+                  settingsProfile: profile,
+                )
+              : state.copyWith(status: AccountStatus.loaded, profile: profile),
+        ),
+      );
+    } finally {
+      if (generation == _sessionGeneration) {
+        _profileRequests.remove(raw);
+        if (_pendingProfileRefresh.remove(raw) && !isClosed) {
+          add(FetchProfileEvent(raw: raw));
+        }
+      }
+    }
   }
 
   Future<void> _onUpdateProfile(
     UpdateProfileEvent event,
     Emitter<AccountState> emit,
   ) async {
-    emit(state.copyWith(status: AccountStatus.updating, clearError: true));
+    final fromSettings = event.fromSettings;
+    final generation = _sessionGeneration;
+    emit(
+      fromSettings
+          ? state.copyWith(
+              settingsStatus: AccountStatus.updating,
+              clearSettingsError: true,
+            )
+          : state.copyWith(status: AccountStatus.updating, clearError: true),
+    );
     final result = await _updateProfile(event.updatedData);
+    if (generation != _sessionGeneration || emit.isDone) return;
     result.fold(
       (f) => emit(
-        state.copyWith(
-          status: AccountStatus.error,
-          errorMessage: mapFailure(f),
-        ),
+        fromSettings
+            ? state.copyWith(
+                settingsStatus: AccountStatus.error,
+                settingsError: mapFailure(f),
+              )
+            : state.copyWith(
+                status: AccountStatus.error,
+                errorMessage: mapFailure(f),
+              ),
       ),
       (profile) {
-        emit(
-          state.copyWith(
-            status: AccountStatus.updated,
-            profile: profile,
-            successMessage: 'Profile updated',
-          ),
-        );
-        Future.microtask(() {
+        _profileRevision++;
+        if (fromSettings) {
           emit(
-            state.copyWith(status: AccountStatus.initial, clearSuccess: true),
+            state.copyWith(
+              settingsStatus: AccountStatus.updated,
+              settingsProfile: profile,
+            ),
           );
-        });
+          if (state.profile != null) add(const FetchProfileEvent());
+        } else {
+          emit(
+            state.copyWith(
+              status: AccountStatus.updated,
+              profile: profile,
+              settingsStatus: AccountStatus.loaded,
+              settingsProfile: profile,
+              clearSettingsError: true,
+              successMessage: 'Account details updated',
+            ),
+          );
+        }
       },
     );
   }

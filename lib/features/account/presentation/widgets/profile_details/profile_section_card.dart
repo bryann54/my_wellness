@@ -21,41 +21,49 @@ class ProfileSectionCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+    return Material(
+      color: cs.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title.toUpperCase(),
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: cs.onSurface,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: .10),
+                    borderRadius: AppRadius.smAll,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Icon(icon, color: cs.primary, size: 20),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm + AppSpacing.xs),
+                Expanded(
+                  child: Text(title, style: theme.textTheme.titleMedium),
+                ),
+              ],
             ),
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Padding(
-              padding: const EdgeInsets.only(left: 42),
-              child: Text(
+            if (subtitle != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
                 subtitle!,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 12.5,
-                  height: 1.4,
-                  color: cs.onSurface.withValues(alpha: 0.55),
+                  color: cs.onSurfaceVariant,
                 ),
               ),
-            ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            ...children,
           ],
-          const SizedBox(height: AppSpacing.lg),
-          ...children,
-        ],
+        ),
       ),
     );
   }

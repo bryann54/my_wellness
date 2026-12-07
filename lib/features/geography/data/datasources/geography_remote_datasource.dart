@@ -12,9 +12,9 @@ import 'package:my_wellness/features/geography/domain/entities/ward.dart';
 
 abstract class GeographyRemoteDataSource {
   Future<List<County>> getCounties();
-  Future<List<SubCounty>> getSubCounties();
-  Future<List<Constituency>> getConstituencies();
-  Future<List<Ward>> getWards();
+  Future<List<SubCounty>> getSubCounties({int? countyId});
+  Future<List<Constituency>> getConstituencies({int? countyId});
+  Future<List<Ward>> getWards({int? constituencyId});
 }
 
 @LazySingleton(as: GeographyRemoteDataSource)
@@ -27,7 +27,7 @@ class GeographyRemoteDataSourceImpl implements GeographyRemoteDataSource {
   Future<List<County>> getCounties() async {
     final response = await _client.get<List<dynamic>>(
       url: ApiEndpoints.geographyCounties,
-      options: ApiClient.protected,
+      options: ApiClient.open,
     );
     return response
         .map((e) => CountyModel.fromJson(e as Map<String, dynamic>).toEntity())
@@ -35,10 +35,11 @@ class GeographyRemoteDataSourceImpl implements GeographyRemoteDataSource {
   }
 
   @override
-  Future<List<SubCounty>> getSubCounties() async {
+  Future<List<SubCounty>> getSubCounties({int? countyId}) async {
     final response = await _client.get<List<dynamic>>(
       url: ApiEndpoints.geographySubCounties,
-      options: ApiClient.protected,
+      query: countyId == null ? null : {'county': countyId},
+      options: ApiClient.open,
     );
     return response
         .map(
@@ -48,10 +49,11 @@ class GeographyRemoteDataSourceImpl implements GeographyRemoteDataSource {
   }
 
   @override
-  Future<List<Constituency>> getConstituencies() async {
+  Future<List<Constituency>> getConstituencies({int? countyId}) async {
     final response = await _client.get<List<dynamic>>(
       url: ApiEndpoints.geographyConstituencies,
-      options: ApiClient.protected,
+      query: countyId == null ? null : {'county': countyId},
+      options: ApiClient.open,
     );
     return response
         .map(
@@ -62,10 +64,11 @@ class GeographyRemoteDataSourceImpl implements GeographyRemoteDataSource {
   }
 
   @override
-  Future<List<Ward>> getWards() async {
+  Future<List<Ward>> getWards({int? constituencyId}) async {
     final response = await _client.get<List<dynamic>>(
       url: ApiEndpoints.geographyWards,
-      options: ApiClient.protected,
+      query: constituencyId == null ? null : {'constituency': constituencyId},
+      options: ApiClient.open,
     );
     return response
         .map((e) => WardModel.fromJson(e as Map<String, dynamic>).toEntity())

@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:my_wellness/common/helpers/app_router.gr.dart';
+import 'package:my_wellness/common/res/app_spacing.dart';
 import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/app_primary_button.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
@@ -33,6 +34,7 @@ class _ConnectionCardState extends State<ConnectionCard> {
   Map<String, dynamic>? _status;
   bool _sending = false;
   bool _openedConsent = false;
+  bool _autoOpenConsent = false;
   bool _wasFetching = false;
   String? _lastNotice;
 
@@ -54,6 +56,7 @@ class _ConnectionCardState extends State<ConnectionCard> {
   }
 
   Future<void> _loadStatus() async {
+    if (!mounted || _openedConsent) return;
     try {
       final status = await _client.get<Map<String, dynamic>>(
         url: ApiEndpoints.shrResyncStatus,
@@ -66,15 +69,21 @@ class _ConnectionCardState extends State<ConnectionCard> {
       setState(() => _status = status);
 
       final consentStatus = status['consent_request_status']?.toString();
-      if (consentStatus == 'requested' && !_openedConsent) {
-        _openedConsent = true;
-        await context.router.push(const ShrConsentRoute());
-        if (!mounted) return;
-        _openedConsent = false;
-        await _loadStatus();
+      final consentMessage = status['consent_request_message']?.toString();
+      if (consentStatus == 'no_dha_phone' || consentStatus == 'not_possible') {
+        _autoOpenConsent = false;
+      }
+      if (!fetching &&
+          !_hasOpenVisit &&
+          consentStatus == 'requested' &&
+          _autoOpenConsent &&
+          ModalRoute.of(context)?.isCurrent != false) {
+        await _openConsent();
         return;
       }
-      if (consentStatus == 'no_dha_phone') {
+      if (consentMessage != null && consentMessage.isNotEmpty) {
+        _showOnce(consentMessage);
+      } else if (consentStatus == 'no_dha_phone') {
         _showOnce(_t(context, 'healthHistory.dhaPhoneMissingNotice'));
       } else if (consentStatus == 'not_possible') {
         _showOnce(_t(context, 'healthHistory.dhaRecordUnavailable'));
@@ -82,6 +91,21 @@ class _ConnectionCardState extends State<ConnectionCard> {
       _schedule(fetching || consentStatus == 'pending' ? 3 : 15);
     } on Exception {
       _schedule(15);
+    }
+  }
+
+  Future<void> _openConsent() async {
+    if (_openedConsent) return;
+    _timer?.cancel();
+    _autoOpenConsent = false;
+    setState(() => _openedConsent = true);
+    try {
+      await context.router.push(const ShrConsentRoute());
+    } finally {
+      if (mounted) {
+        setState(() => _openedConsent = false);
+        await _loadStatus();
+      }
     }
   }
 
@@ -97,6 +121,8 @@ class _ConnectionCardState extends State<ConnectionCard> {
   }
 
   Future<void> _act() async {
+    if (_sending || _openedConsent) return;
+    _timer?.cancel();
     setState(() => _sending = true);
     try {
       if (_hasOpenVisit) {
@@ -118,18 +144,23 @@ class _ConnectionCardState extends State<ConnectionCard> {
           url: ApiEndpoints.shrRequestConsent,
           options: ApiClient.protected,
         );
+        if (!mounted) return;
+        _autoOpenConsent = true;
       }
       await _loadStatus();
-    } on ValidationException {
+    } on ValidationException catch (error) {
       if (mounted) {
-        AppSnackbar.error(context, _t(context, 'healthHistory.dhaError'));
+        AppSnackbar.error(context, error.message);
       }
     } on Exception {
       if (mounted) {
         AppSnackbar.error(context, _t(context, 'healthHistory.dhaError'));
       }
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() => _sending = false);
+        if (_timer?.isActive != true) _schedule(15);
+      }
     }
   }
 
@@ -140,46 +171,45 @@ class _ConnectionCardState extends State<ConnectionCard> {
 
     final cs = Theme.of(context).colorScheme;
     final connected = _hasOpenVisit;
-    final accent = connected ? cs.secondary : cs.tertiary;
-
     final nextEligible = status['next_eligible_at']?.toString();
     final onCooldown = !_canResync && nextEligible != null;
-    final enabled = _canResync && !_recordsFetching && !_sending;
+    final consentStatus = status['consent_request_status'];
+    final pending = !connected && consentStatus == 'pending';
+    final canContinue = !connected && consentStatus == 'requested';
+    final enabled =
+        (canContinue || _canResync) &&
+        !_recordsFetching &&
+        !_sending &&
+        !_openedConsent &&
+        !pending;
 
     return Material(
       color: cs.surface,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: cs.outlineVariant),
-        ),
-        padding: const EdgeInsets.all(16),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: cs.outlineVariant.withValues(alpha: .5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Status row ─────────────────────────────────────────────
             Row(
               children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: connected ? accent : cs.onSurfaceVariant,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 10),
+                Icon(Icons.folder_shared_outlined, color: cs.primary, size: 22),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     _t(context, 'healthHistory.connectionTitle'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                _StatusChip(connected: connected),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
+            _StatusChip(connected: connected),
+            const SizedBox(height: AppSpacing.sm),
 
             // ── Fixed body paragraph (contract requirement) ────────────
             Text(
@@ -195,11 +225,16 @@ class _ConnectionCardState extends State<ConnectionCard> {
               const _FetchingBanner(),
             ],
 
-            if (_dhaPhoneMissing && !_hasOpenVisit) ...[
+            if (!_hasOpenVisit &&
+                (_dhaPhoneMissing ||
+                    (status['consent_request_message']?.toString().isNotEmpty ??
+                        false))) ...[
               const SizedBox(height: 12),
               _InfoBanner(
                 icon: Icons.phone_disabled_outlined,
-                text: _t(context, 'healthHistory.dhaPhoneMissingInline'),
+                text:
+                    status['consent_request_message']?.toString() ??
+                    _t(context, 'healthHistory.dhaPhoneMissingInline'),
               ),
             ],
 
@@ -230,8 +265,8 @@ class _ConnectionCardState extends State<ConnectionCard> {
 
             const SizedBox(height: 12),
             AppPrimaryButton(
-              onPressed: enabled ? _act : null,
-              label: _sending
+              onPressed: enabled ? (canContinue ? _openConsent : _act) : null,
+              label: _sending || pending
                   ? _t(
                       context,
                       _hasOpenVisit
@@ -240,8 +275,13 @@ class _ConnectionCardState extends State<ConnectionCard> {
                     )
                   : (_hasOpenVisit
                         ? _t(context, 'healthHistory.refreshFromDha')
-                        : _t(context, 'healthHistory.requestDhaConsent')),
-              isLoading: _sending,
+                        : _t(
+                            context,
+                            canContinue
+                                ? 'healthHistory.continueLinking'
+                                : 'healthHistory.requestDhaConsent',
+                          )),
+              isLoading: _sending || pending,
             ),
           ],
         ),

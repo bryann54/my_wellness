@@ -69,7 +69,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _postAuthNavigation() async {
     if (!mounted) return;
-    context.read<AccountBloc>().add(const FetchProfileEvent());
+    context.read<AccountBloc>().add(const FetchProfileEvent(force: false));
     await _navigateToMain();
   }
 

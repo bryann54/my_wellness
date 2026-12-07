@@ -25,6 +25,24 @@ void main() {
     );
   });
 
+  test('direct UI localization lookups reference known keys', () {
+    final keys = _leafKeys(_readLocale('assets/lang/en.json'));
+    final lookup = RegExp(
+      r"""AppLocalizations\.(?:getString|t)\(\s*context,\s*['"]([\w.]+)['"]""",
+    );
+    final missing = <String>[];
+    for (final file in Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      for (final match in lookup.allMatches(file.readAsStringSync())) {
+        final key = match.group(1);
+        if (!keys.contains(key)) missing.add('${file.path}: $key');
+      }
+    }
+    expect(missing, isEmpty);
+  });
+
   test('new auth contract copy exists in both supported locales', () {
     for (final locale in ['assets/lang/en.json', 'assets/lang/sw.json']) {
       final auth = _readLocale(locale)['auth'] as Map<String, dynamic>;

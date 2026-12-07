@@ -26,7 +26,6 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     on<RegisterIdentityEvent>(_onRegister);
     on<ClearIdentityEvent>(_onClear);
     on<RefreshPermissionEvent>(_onRefresh);
-    on<SetPushEnabledEvent>(_onSetPushEnabled);
     on<OpenNotificationSettingsEvent>(_onOpenSettings);
     on<PermissionChangedEvent>(
       (e, emit) => emit(state.copyWith(permission: e.permission)),
@@ -202,63 +201,19 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     );
   }
 
-  Future<void> _onSetPushEnabled(
-    SetPushEnabledEvent event,
-    Emitter<NotificationsState> emit,
-  ) async {
-    if (state.isUpdating || !_service.isConfigured) return;
-    emit(state.copyWith(isUpdating: true));
-
-    try {
-      if (event.enabled) {
-        var permission = await _service.readPermission();
-
-        if (permission != NotificationPermission.granted) {
-          final granted = await _service.requestPermission(
-            fallbackToSettings: true,
-          );
-          if (!granted) {
-            emit(
-              state.copyWith(
-                isUpdating: false,
-                permission: await _service.readPermission(),
-              ),
-            );
-            return;
-          }
-          permission = NotificationPermission.granted;
-        }
-
-        await _service.setPushEnabled(true);
-        emit(
-          state.copyWith(
-            isUpdating: false,
-            permission: permission,
-            pushOptedIn: true,
-          ),
-        );
-      } else {
-        // Only the OS can revoke permission. Opening the app settings keeps
-        // OneSignal and the visible switch in sync with the actual device.
-        await _service.openSystemSettings();
-        emit(state.copyWith(isUpdating: false));
-      }
-    } catch (_) {
-      emit(
-        state.copyWith(
-          isUpdating: false,
-          permission: await _service.readPermission(),
-          pushOptedIn: _service.isPushOptedIn,
-        ),
-      );
-    }
-  }
-
   Future<void> _onOpenSettings(
     OpenNotificationSettingsEvent event,
     Emitter<NotificationsState> emit,
   ) async {
-    await _service.openSystemSettings();
+    if (state.isUpdating) return;
+    emit(state.copyWith(isUpdating: true));
+    try {
+      await _service.openSystemSettings();
+    } on Exception {
+      // The OS owns this setting. Leave the permission state as reported.
+    } finally {
+      if (!emit.isDone) emit(state.copyWith(isUpdating: false));
+    }
   }
 
   void _onIncoming(

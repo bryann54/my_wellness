@@ -1,12 +1,12 @@
 # Account & Profile
 
 <!-- guide-header:start -->
-> **Guide set `2026-11-16.b9b79a`.** Every file in this guide carries this same line.
+> **Guide set `2026-12-03.66c064`.** Every file in this guide carries this same line.
 >
 > **Related files you need open with this one:** `README.md` (shared conventions), `assessments.md`, `auth-and-signup.md`, `health-records-and-shr.md`, `next-of-kin.md`, `push-notifications.md`
 >
 > **AI agents, before building anything from this file:** check that you have each related
-> file and that its guide-set line reads exactly `2026-11-16.b9b79a`. If a file is missing or its line
+> file and that its guide-set line reads exactly `2026-12-03.66c064`. If a file is missing or its line
 > differs, stop and ask the developer for the current copy, naming the files you need (or
 > fetch them: `GET /api/mobile-guide/<filename>/`, README "Fetching this guide itself, over
 > HTTP"). Never fill a gap from memory or an older copy. Anything the app already shows that
@@ -756,7 +756,7 @@ disabled only when it's the last channel on, counting `whatsapp`. So while
 
 ```
 POST /api/auth/change-password/
-{ "new_password": "..." }
+{ "current_password": "...", "new_password": "..." }
 ```
 
 → `{"detail": "Password changed."}`. Security step
@@ -767,9 +767,12 @@ including here. You then sign in with the new one."; for a phone-only
 account, `email` null: "This is the password you use with your phone
 number. Changing it signs you out everywhere, including here.") → a
 **Change password** button opening a **Change password** dialog ("Use at
-least 6 characters.") with **New password**, **Confirm password**,
+least 6 characters.") with **Current password**, **New password**, **Confirm password**,
 **Cancel** and **Update password** (disabled until both are filled, reads
-**Updating…** while busy). No current-password re-entry required.
+**Updating…** while busy). `current_password` is required: a wrong or
+missing one returns `400` with `{"current_password": ["Your current password is not correct."]}`
+(show that message). Only an account that never set a password may send it
+blank. Limited to 10 tries an hour (`429` after that).
 Validated by Django's `AUTH_PASSWORD_VALIDATORS` only (min 6 characters,
 not too similar to the user's details) — not the 6-digit signup pattern;
 web checks client-side first ("Password must be at least 6 characters.",

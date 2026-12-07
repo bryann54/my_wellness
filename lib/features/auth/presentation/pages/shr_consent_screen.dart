@@ -32,6 +32,8 @@ class _ShrConsentScreenState extends State<ShrConsentScreen> {
   Map<String, dynamic>? _visit;
   bool _sending = false;
   bool _declining = false;
+  bool _polling = false;
+  int _mutation = 0;
 
   String? get _visitId => _visit?['id']?.toString();
   String? get _status => _visit?['status']?.toString();
@@ -39,8 +41,8 @@ class _ShrConsentScreenState extends State<ShrConsentScreen> {
   @override
   void initState() {
     super.initState();
-    _poll();
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
+    _poll();
   }
 
   @override
@@ -52,13 +54,15 @@ class _ShrConsentScreenState extends State<ShrConsentScreen> {
   }
 
   Future<void> _poll() async {
-    if (_sending || !mounted) return;
+    if (_sending || _polling || !mounted) return;
+    _polling = true;
+    final mutation = _mutation;
     try {
       final visit = await _client.get<Map<String, dynamic>>(
         url: ApiEndpoints.shrVisitMine,
         options: ApiClient.protected,
       );
-      if (!mounted) return;
+      if (!mounted || mutation != _mutation) return;
       final status = visit['status']?.toString();
       setState(() => _visit = visit);
       if (status == 'open' || status == 'rejected') {
@@ -73,20 +77,22 @@ class _ShrConsentScreenState extends State<ShrConsentScreen> {
       // The server is still creating the DHA visit. Keep polling.
     } on Exception {
       // Poll failures are transient and must not block signup.
+    } finally {
+      _polling = false;
     }
   }
 
   Future<void> _verify() async {
     final id = _visitId;
     final otp = _otpController.text.trim();
-    if (id == null || otp.length < 4) return;
+    if (id == null || !RegExp(r'^\d{4,8}$').hasMatch(otp)) return;
     await _perform(() async {
       final visit = await _client.post<Map<String, dynamic>>(
         url: ApiEndpoints.shrVisitVerify(id),
         payload: {'otp': otp},
         options: ApiClient.protected,
       );
-      if (mounted) setState(() => _visit = visit);
+      if (mounted) _applyActionResult(visit);
     });
   }
 
@@ -99,7 +105,7 @@ class _ShrConsentScreenState extends State<ShrConsentScreen> {
         options: ApiClient.protected,
       );
       if (!mounted) return;
-      setState(() => _visit = visit);
+      _applyActionResult(visit);
       AppSnackbar.success(
         context,
         AppLocalizations.getString(context, 'shr.codeResent'),
@@ -116,11 +122,13 @@ class _ShrConsentScreenState extends State<ShrConsentScreen> {
         payload: {'rejection_reason': _reasonController.text.trim()},
         options: ApiClient.protected,
       );
-      if (mounted) setState(() => _visit = visit);
+      if (mounted) _applyActionResult(visit);
     });
   }
 
   Future<void> _perform(Future<void> Function() action) async {
+    if (_sending) return;
+    _mutation++;
     setState(() => _sending = true);
     try {
       await action();
@@ -136,6 +144,11 @@ class _ShrConsentScreenState extends State<ShrConsentScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  void _applyActionResult(Map<String, dynamic> visit) {
+    setState(() => _visit = visit);
+    if (_status == 'open' || _status == 'rejected') _pollTimer?.cancel();
   }
 
   @override
@@ -264,35 +277,45 @@ class _OtpForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          AppLocalizations.getString(context, 'shr.title'),
-          style: Theme.of(context).textTheme.headlineSmall,
+          AppLocalizations.t(context, 'shr.otpBody'),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: cs.onSurfaceVariant,
+          ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          AppLocalizations.getString(context, 'shr.otpBody'),
-        ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.md),
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: cs.primaryContainer.withValues(alpha: .45),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: cs.primary.withValues(alpha: .28)),
+            color: cs.surfaceContainerLow,
+            borderRadius: AppRadius.mdAll,
+            border: Border.all(color: cs.outlineVariant),
           ),
-          child: Text(
-            AppLocalizations.getString(context, 'shr.consentBody'),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.lock_outline_rounded, color: cs.primary, size: 20),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  AppLocalizations.t(context, 'shr.consentBody'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.lg),
         TextField(
           controller: controller,
           enabled: !sending,
           keyboardType: TextInputType.number,
+          autofillHints: const [AutofillHints.oneTimeCode],
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(8),
@@ -306,7 +329,14 @@ class _OtpForm extends StatelessWidget {
             hintText: AppLocalizations.getString(context, 'shr.codeHint'),
           ),
         ),
-        const SizedBox(height: 20),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton(
+            onPressed: sending ? null : onResend,
+            child: Text(AppLocalizations.t(context, 'auth.resendCode')),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
         AppPrimaryButton(
           onPressed: controller.text.trim().length >= 4 && !sending
               ? onConfirm
@@ -314,22 +344,15 @@ class _OtpForm extends StatelessWidget {
           label: AppLocalizations.getString(context, 'common.confirm'),
           isLoading: sending,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.sm),
         Wrap(
           alignment: WrapAlignment.center,
           spacing: 4,
           children: [
             TextButton(
-              onPressed: sending ? null : onResend,
-              child: Text(
-                AppLocalizations.getString(context, 'auth.resendCode'),
-              ),
-            ),
-            TextButton(
               onPressed: sending ? null : onDecline,
-              child: Text(
-                AppLocalizations.getString(context, 'shr.decline'),
-              ),
+              style: TextButton.styleFrom(foregroundColor: cs.error),
+              child: Text(AppLocalizations.getString(context, 'shr.decline')),
             ),
             TextButton(
               onPressed: sending ? null : onSkip,
@@ -368,20 +391,26 @@ class _DeclineForm extends StatelessWidget {
       const SizedBox(height: 16),
       TextField(
         controller: controller,
+        enabled: !sending,
         minLines: 3,
         maxLines: 5,
         decoration: InputDecoration(
-          labelText: AppLocalizations.getString(
-            context,
-            'shr.declineReason',
-          ),
+          labelText: AppLocalizations.getString(context, 'shr.declineReason'),
         ),
       ),
       const SizedBox(height: 20),
-      AppPrimaryButton(
+      FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          foregroundColor: Theme.of(context).colorScheme.onError,
+        ),
         onPressed: sending ? null : onConfirm,
-        label: AppLocalizations.getString(context, 'shr.confirmDecline'),
-        isLoading: sending,
+        child: Text(
+          AppLocalizations.t(
+            context,
+            sending ? 'common.loading' : 'shr.confirmDecline',
+          ),
+        ),
       ),
       TextButton(
         onPressed: sending ? null : onBack,

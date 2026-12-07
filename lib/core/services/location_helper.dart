@@ -24,9 +24,7 @@ class LocationHelper {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(
-              AppLocalizations.getString(context, 'common.cancel'),
-            ),
+            child: Text(AppLocalizations.getString(context, 'common.cancel')),
           ),
           FilledButton(
             onPressed: () async {

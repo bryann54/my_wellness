@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/core/errors/exceptions.dart';
 import 'package:my_wellness/core/errors/failures.dart';
 import 'package:my_wellness/features/auth/data/datasources/auth_local_datasource.dart';
@@ -258,21 +259,24 @@ void main() {
     testWidgets('MFA dialog enforces exact authenticator and backup formats', (
       tester,
     ) async {
+      await tester.runAsync(AppLocalizations.preloadSupportedLocales);
       await tester.pumpWidget(
         BlocProvider<AuthBloc>.value(
           value: bloc,
           child: const MaterialApp(
+            localizationsDelegates: [AppLocalizations.delegate],
             home: Scaffold(body: MfaVerificationDialog()),
           ),
         ),
       );
 
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '12345');
       await tester.tap(find.byType(FilledButton));
       await tester.pump();
       expect(find.text('Enter the 6-digit code.'), findsOneWidget);
 
-      await tester.tap(find.text('auth.mfaUseBackup'));
+      await tester.tap(find.text('Use a backup code'));
       await tester.pump();
       await tester.enterText(find.byType(TextField), 'ABCDEF1234');
       await tester.tap(find.byType(FilledButton));

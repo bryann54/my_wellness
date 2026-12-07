@@ -1,15 +1,12 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:my_wellness/common/res/l10n.dart';
-import 'package:my_wellness/common/widgets/drop_down_field.dart';
+import 'package:my_wellness/core/di/injector.dart';
 import 'package:my_wellness/features/account/domain/entities/health_profile.dart';
-import 'package:my_wellness/features/account/presentation/widgets/profile_details/profile_section_label.dart';
+import 'package:my_wellness/features/geography/data/datasources/geography_remote_datasource.dart';
 import 'package:my_wellness/features/geography/domain/entities/constituency.dart';
 import 'package:my_wellness/features/geography/domain/entities/county.dart';
 import 'package:my_wellness/features/geography/domain/entities/sub_county.dart';
 import 'package:my_wellness/features/geography/domain/entities/ward.dart';
-import 'package:my_wellness/features/geography/presentation/bloc/geography_bloc.dart';
 
 typedef HydrateCallback =
     void Function(
@@ -20,18 +17,6 @@ typedef HydrateCallback =
     );
 
 class ProfileLocationFields extends StatefulWidget {
-  final HealthProfile profile;
-  final County? county;
-  final SubCounty? subCounty;
-  final Constituency? constituency;
-  final Ward? ward;
-
-  final HydrateCallback onHydrate;
-  final ValueChanged<County?> onCountyChanged;
-  final ValueChanged<SubCounty?> onSubCountyChanged;
-  final ValueChanged<Constituency?> onConstituencyChanged;
-  final ValueChanged<Ward?> onWardChanged;
-
   const ProfileLocationFields({
     super.key,
     required this.profile,
@@ -44,197 +29,240 @@ class ProfileLocationFields extends StatefulWidget {
     required this.onSubCountyChanged,
     required this.onConstituencyChanged,
     required this.onWardChanged,
+    required this.enabled,
   });
+
+  final HealthProfile profile;
+  final County? county;
+  final SubCounty? subCounty;
+  final Constituency? constituency;
+  final Ward? ward;
+  final HydrateCallback onHydrate;
+  final ValueChanged<County?> onCountyChanged;
+  final ValueChanged<SubCounty?> onSubCountyChanged;
+  final ValueChanged<Constituency?> onConstituencyChanged;
+  final ValueChanged<Ward?> onWardChanged;
+  final bool enabled;
 
   @override
   State<ProfileLocationFields> createState() => _ProfileLocationFieldsState();
 }
 
 class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
-  bool _fetched = false;
-  bool _hydrated = false;
+  final _remote = getIt<GeographyRemoteDataSource>();
+  List<County>? _counties;
+  final _subCounties = <int, Future<List<SubCounty>>>{};
+  final _constituencies = <int, Future<List<Constituency>>>{};
+  final _wards = <int, Future<List<Ward>>>{};
+  bool _failed = false;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fetch());
+    _load();
   }
 
-  void _fetch() {
-    if (!mounted || _fetched) return;
-    _fetched = true;
-    final bloc = context.read<GeographyBloc>();
-    final s = bloc.state;
-    if (s.counties.isEmpty) bloc.add(const LoadAllGeographyEvent());
-    if (s.constituencies.isEmpty) {
-      bloc.add(const LoadConstituenciesEvent());
-    }
-    if (s.wards.isEmpty) bloc.add(const LoadWardsEvent());
-  }
-
-  void _hydrateOnce(GeographyState geo) {
-    if (_hydrated || geo.counties.isEmpty) return;
-    _hydrated = true;
-
-    final p = widget.profile;
-    final county = geo.counties.firstWhereOrNull((c) => c.name == p.county);
-    final subCounty = county == null || p.subCounty == null
-        ? null
-        : geo.subCounties.firstWhereOrNull(
-            (s) => s.countyId == county.id && s.id == p.subCounty,
-          );
-    final constituency = county == null || p.constituency == null
-        ? null
-        : geo.constituencies.firstWhereOrNull(
-            (c) => c.countyId == county.id && c.id == p.constituency,
-          );
-    final ward = constituency == null || p.ward == null
-        ? null
-        : geo.wards.firstWhereOrNull(
-            (w) => w.constituencyId == constituency.id && w.id == p.ward,
-          );
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+  Future<void> _load() async {
+    try {
+      final counties = await _remote.getCounties();
+      final profile = widget.profile;
+      final county = counties.firstWhereOrNull(
+        (item) => item.name.toLowerCase() == profile.county?.toLowerCase(),
+      );
+      if (!mounted) return;
+      SubCounty? subCounty;
+      Constituency? constituency;
+      Ward? ward;
+      if (county != null) {
+        await Future.wait([
+          _subCounties
+              .putIfAbsent(
+                county.id,
+                () => _remote.getSubCounties(countyId: county.id),
+              )
+              .then((items) {
+                subCounty = items.firstWhereOrNull(
+                  (item) => item.id == profile.subCounty,
+                );
+              }),
+          _constituencies
+              .putIfAbsent(
+                county.id,
+                () => _remote.getConstituencies(countyId: county.id),
+              )
+              .then((items) async {
+                constituency = items.firstWhereOrNull(
+                  (item) => item.id == profile.constituency,
+                );
+                final id = constituency?.id;
+                if (id == null || profile.ward == null || !mounted) return;
+                final wards = await _wards.putIfAbsent(
+                  id,
+                  () => _remote.getWards(constituencyId: id),
+                );
+                ward = wards.firstWhereOrNull(
+                  (item) => item.id == profile.ward,
+                );
+              }),
+        ]);
+      }
       if (!mounted) return;
       widget.onHydrate(county, subCounty, constituency, ward);
-    });
+      setState(() {
+        _counties = counties;
+        _loading = false;
+      });
+    } on Exception {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _loading = false;
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<GeographyBloc, GeographyState>(
-      builder: (context, geo) {
-        _hydrateOnce(geo);
+    if (_loading) return const LinearProgressIndicator();
+    if (_failed) {
+      return TextButton(
+        onPressed: () {
+          setState(() {
+            _failed = false;
+            _loading = true;
+            _subCounties.clear();
+            _constituencies.clear();
+            _wards.clear();
+          });
+          _load();
+        },
+        child: const Text('Could not load locations. Try again.'),
+      );
+    }
+    final county = widget.county?.id;
+    final constituency = widget.constituency?.id;
+    return Column(
+      children: [
+        _picker<County>(
+          'County',
+          'Choose county',
+          _counties ?? const <County>[],
+          widget.county,
+          (item) => item.name,
+          widget.onCountyChanged,
+        ),
+        _dependent(
+          label: 'Sub-county',
+          parent: county,
+          parentLabel: 'county',
+          items: _subCounties,
+          load: (id) => _remote.getSubCounties(countyId: id),
+          selected: widget.subCounty,
+          name: (item) => item.name,
+          onChanged: widget.onSubCountyChanged,
+        ),
+        _dependent(
+          label: 'Constituency',
+          parent: county,
+          parentLabel: 'county',
+          items: _constituencies,
+          load: (id) => _remote.getConstituencies(countyId: id),
+          selected: widget.constituency,
+          name: (item) => item.name,
+          onChanged: widget.onConstituencyChanged,
+        ),
+        _dependent(
+          label: 'Ward',
+          parent: constituency,
+          parentLabel: 'constituency',
+          items: _wards,
+          load: (id) => _remote.getWards(constituencyId: id),
+          selected: widget.ward,
+          name: (item) => item.name,
+          onChanged: widget.onWardChanged,
+        ),
+      ],
+    );
+  }
 
-        final counties = geo.counties;
-        final subCounties = widget.county == null
-            ? const <SubCounty>[]
-            : geo.subCounties
-                  .where((s) => s.countyId == widget.county!.id)
-                  .toList();
-        final constituencies = widget.county == null
-            ? const <Constituency>[]
-            : geo.constituencies
-                  .where((c) => c.countyId == widget.county!.id)
-                  .toList();
-        final wards = widget.constituency == null
-            ? const <Ward>[]
-            : geo.wards
-                  .where((w) => w.constituencyId == widget.constituency!.id)
-                  .toList();
-
+  Widget _dependent<T>({
+    required String label,
+    required int? parent,
+    required String parentLabel,
+    required Map<int, Future<List<T>>> items,
+    required Future<List<T>> Function(int) load,
+    required T? selected,
+    required String Function(T) name,
+    required ValueChanged<T?> onChanged,
+  }) {
+    if (parent == null) {
+      return _picker<T>(
+        label,
+        'Choose a $parentLabel first',
+        const [],
+        null,
+        name,
+        onChanged,
+      );
+    }
+    return FutureBuilder<List<T>>(
+      key: ValueKey((label, parent)),
+      future: items.putIfAbsent(parent, () => load(parent)),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return TextButton(
+            onPressed: () => setState(() => items.remove(parent)),
+            child: Text('Could not load $label. Try again.'),
+          );
+        }
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            ProfileSectionLabel(
-              AppLocalizations.getString(context, 'profile.locationSection'),
+            _picker<T>(
+              label,
+              'Choose ${label.toLowerCase()}',
+              snapshot.data ?? [],
+              selected,
+              name,
+              onChanged,
             ),
-            const SizedBox(height: 10),
-
-            DropDownWidget<County>(
-              label: AppLocalizations.getString(context, 'profile.county'),
-              selectedItem: widget.county,
-              isEnabled: counties.isNotEmpty,
-              isDense: true,
-              contentPadding: 8,
-              padding: EdgeInsets.zero,
-              hintText: AppLocalizations.getString(
-                context,
-                'profile.selectCounty',
+            if (selected != null)
+              TextButton(
+                onPressed: widget.enabled ? () => onChanged(null) : null,
+                child: Text('Clear ${label.toLowerCase()}'),
               ),
-              items: counties
-                  .map(
-                    (c) =>
-                        DropdownMenuItem<County>(value: c, child: Text(c.name)),
-                  )
-                  .toList(),
-              onChanged: widget.onCountyChanged,
-            ),
-            const SizedBox(height: 10),
-
-            DropDownWidget<SubCounty>(
-              label: AppLocalizations.getString(context, 'profile.subCounty'),
-              selectedItem: widget.subCounty,
-              isEnabled: widget.county != null && subCounties.isNotEmpty,
-              isDense: true,
-              contentPadding: 8,
-              padding: EdgeInsets.zero,
-              hintText: widget.county == null
-                  ? AppLocalizations.getString(
-                      context,
-                      'profile.selectCountyFirst',
-                    )
-                  : AppLocalizations.getString(
-                      context,
-                      'profile.selectSubCounty',
-                    ),
-              items: subCounties
-                  .map(
-                    (s) => DropdownMenuItem<SubCounty>(
-                      value: s,
-                      child: Text(s.name),
-                    ),
-                  )
-                  .toList(),
-              onChanged: widget.onSubCountyChanged,
-            ),
-            const SizedBox(height: 10),
-
-            DropDownWidget<Constituency>(
-              label: AppLocalizations.getString(
-                context,
-                'profile.constituency',
-              ),
-              selectedItem: widget.constituency,
-              isEnabled: widget.county != null && constituencies.isNotEmpty,
-              isDense: true,
-              contentPadding: 8,
-              padding: EdgeInsets.zero,
-              hintText: widget.county == null
-                  ? AppLocalizations.getString(
-                      context,
-                      'profile.selectCountyFirst',
-                    )
-                  : AppLocalizations.getString(
-                      context,
-                      'profile.selectConstituency',
-                    ),
-              items: constituencies
-                  .map(
-                    (c) => DropdownMenuItem<Constituency>(
-                      value: c,
-                      child: Text(c.name),
-                    ),
-                  )
-                  .toList(),
-              onChanged: widget.onConstituencyChanged,
-            ),
-            const SizedBox(height: 10),
-
-            DropDownWidget<Ward>(
-              label: AppLocalizations.getString(context, 'profile.ward'),
-              selectedItem: widget.ward,
-              isEnabled: widget.constituency != null && wards.isNotEmpty,
-              isDense: true,
-              contentPadding: 8,
-              padding: EdgeInsets.zero,
-              hintText: widget.constituency == null
-                  ? AppLocalizations.getString(
-                      context,
-                      'profile.selectConstituencyFirst',
-                    )
-                  : AppLocalizations.getString(context, 'profile.selectWard'),
-              items: wards
-                  .map(
-                    (w) =>
-                        DropdownMenuItem<Ward>(value: w, child: Text(w.name)),
-                  )
-                  .toList(),
-              onChanged: widget.onWardChanged,
-            ),
           ],
         );
       },
     );
   }
+
+  Widget _picker<T>(
+    String label,
+    String hint,
+    List<T> items,
+    T? selected,
+    String Function(T) name,
+    ValueChanged<T?> onChanged,
+  ) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: DropdownMenu<T>(
+      key: ValueKey((label, selected)),
+      label: Text(label),
+      hintText: hint,
+      menuHeight: 320,
+      expandedInsets: EdgeInsets.zero,
+      enableFilter: true,
+      requestFocusOnTap: true,
+      enabled: widget.enabled && items.isNotEmpty,
+      initialSelection: selected,
+      dropdownMenuEntries: [
+        for (final item in items)
+          DropdownMenuEntry(value: item, label: name(item)),
+      ],
+      onSelected: onChanged,
+    ),
+  );
 }

@@ -18,9 +18,9 @@ class AccountRepositoryImpl implements AccountRepository {
   AccountRepositoryImpl(this._remote, this._local);
 
   @override
-  Future<Either<Failure, HealthProfile>> getProfile() async {
+  Future<Either<Failure, HealthProfile>> getProfile({bool raw = false}) async {
     try {
-      return Right(await _remote.getProfile());
+      return Right(await _remote.getProfile(raw: raw));
     } on Exception catch (e) {
       return Left(_mapExceptionToFailure(e));
     }

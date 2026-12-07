@@ -75,9 +75,7 @@ class MediaService {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              AppLocalizations.getString(context, 'common.cancel'),
-            ),
+            child: Text(AppLocalizations.getString(context, 'common.cancel')),
           ),
           FilledButton(
             onPressed: () async {

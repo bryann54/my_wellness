@@ -1,37 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
-import 'package:my_wellness/common/res/app_spacing.dart';
-import 'package:my_wellness/common/res/colors.dart';
-import 'package:my_wellness/common/res/l10n.dart';
-import 'package:my_wellness/common/widgets/app_primary_button.dart';
+import 'package:intl/intl.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
-import 'package:my_wellness/common/widgets/soft_input.dart';
+import 'package:my_wellness/core/api_client/client/api_client.dart';
+import 'package:my_wellness/core/api_client/endpoints/api_endpoints.dart';
+import 'package:my_wellness/core/di/injector.dart';
+import 'package:my_wellness/core/errors/exceptions.dart';
 import 'package:my_wellness/features/account/presentation/bloc/account_bloc.dart';
-import 'package:my_wellness/features/auth/data/models/signup_request_model.dart';
-import 'package:my_wellness/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:my_wellness/features/auth/presentation/bloc/auth_event.dart';
-import 'package:my_wellness/features/auth/presentation/bloc/auth_state.dart';
+import 'package:my_wellness/features/account/presentation/widgets/account_settings_actions.dart';
 
 class UpdateIdentitySheet extends StatefulWidget {
   const UpdateIdentitySheet({super.key});
 
-  static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+  static Future<void> show(BuildContext context) async {
+    final updated = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
-      builder: (_) => MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: context.read<AuthBloc>()),
-          BlocProvider.value(value: context.read<AccountBloc>()),
-        ],
-        child: const UpdateIdentitySheet(),
-      ),
+      builder: (_) => const UpdateIdentitySheet(),
     );
+    if (updated == true && context.mounted) {
+      context.read<AccountBloc>().add(const FetchProfileEvent(raw: true));
+      AppSnackbar.success(context, 'Identity updated');
+    }
   }
 
   @override
@@ -39,214 +28,329 @@ class UpdateIdentitySheet extends StatefulWidget {
 }
 
 class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
-  IdType _idType = IdType.nationalId;
-  final _idCtrl = TextEditingController();
+  final _client = getIt<ApiClient>();
+  final _id = TextEditingController();
+  final _first = TextEditingController();
+  final _last = TextEditingController();
+  final _other = TextEditingController();
+  String _type = 'national_id';
+  String? _gender;
+  String? _country;
+  DateTime? _birth;
+  String? _error;
+  bool _manualEnabled = false;
+  bool _manualRequested = false;
+  bool _canRequestManual = false;
+  bool _busy = false;
+  Map<String, dynamic>? _verified;
+  late final _countries = _client.get<List<dynamic>>(
+    url: '/api/auth/countries/',
+    options: ApiClient.open,
+  );
+
+  bool get _passport => _type == 'passport';
+  bool get _manual => _passport || _manualRequested || _manualEnabled;
 
   @override
   void initState() {
     super.initState();
-    _idCtrl.addListener(() => setState(() {}));
+    _loadConfig();
+  }
+
+  Future<void> _loadConfig() async {
+    try {
+      final config = await _client.get<Map<String, dynamic>>(
+        url: '/api/auth/app-config/',
+        options: ApiClient.open,
+      );
+      if (mounted) {
+        setState(
+          () => _manualEnabled =
+              config['manual_identity_verification_enabled'] == true,
+        );
+      }
+    } on Exception {
+      // A failed configuration lookup leaves manual entry gated.
+    }
   }
 
   @override
   void dispose() {
-    _idCtrl.dispose();
+    for (final controller in [_id, _first, _last, _other]) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
-  bool get _canSubmit => _idCtrl.text.trim().length >= 6;
+  bool get _valid {
+    final id = _id.text.trim();
+    final compact = id.replaceAll(RegExp(r'[\s-]'), '');
+    final validId = _passport
+        ? id.length <= 20 &&
+              RegExp(r'^[a-zA-Z0-9]{5,20}$').hasMatch(compact) &&
+              RegExp(r'\d').hasMatch(compact) &&
+              _country != null
+        : RegExp(r'^\d{6,10}$').hasMatch(id);
+    return validId &&
+        (!_manual ||
+            (_first.text.trim().isNotEmpty &&
+                _last.text.trim().isNotEmpty &&
+                _gender != null &&
+                _birth != null));
+  }
 
-  void _submit() {
-    HapticFeedback.lightImpact();
-    context.read<AuthBloc>().add(
-      VerifyIdentityEvent(
-        idType: _idType == IdType.nationalId ? 'national_id' : 'maisha',
-        idNumber: _idCtrl.text.trim(),
-      ),
+  Future<void> _submit() async {
+    final verified = _verified;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final id = _id.text.trim();
+      if (verified != null) {
+        await _client.post(
+          url: ApiEndpoints.updateIdentity,
+          payload: {
+            'national_id_number': id,
+            'identity_verification_id': verified['verification_id'],
+          },
+          options: ApiClient.protected,
+        );
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
+      final result = await _client.post<Map<String, dynamic>>(
+        url: _manual ? '/api/auth/verify-id/manual/' : ApiEndpoints.authKyc,
+        payload: {
+          'id_type': _type,
+          'id_number': id,
+          if (_manual) ...{
+            'first_name': _first.text.trim(),
+            'last_name': _last.text.trim(),
+            'other_name': _other.text.trim(),
+            'gender': _gender,
+            'date_of_birth': DateFormat('yyyy-MM-dd').format(_birth!),
+            if (_passport) 'id_country': _country,
+          },
+        },
+        options: ApiClient.protected,
+      );
+      if (result['verification_id'] is! String) {
+        throw ServerException('Could not verify this ID');
+      }
+      if (mounted) setState(() => _verified = result);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = accountActionError(
+          error,
+          verified == null
+              ? 'Could not verify this ID'
+              : 'Could not update your identity',
+        );
+        _canRequestManual =
+            error is ValidationException &&
+            {
+              'identity_not_found',
+              'identity_lookup_unavailable',
+            }.contains(error.code);
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _resetLookup() {
+    _error = null;
+    _manualRequested = false;
+    _canRequestManual = false;
+  }
+
+  Future<void> _pickBirthDate() async {
+    final now = DateTime.now();
+    final latest = DateTime(now.year - 18, now.month, now.day);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _birth ?? latest,
+      firstDate: DateTime(1900),
+      lastDate: latest,
+      initialDatePickerMode: DatePickerMode.year,
     );
+    if (mounted && date != null) setState(() => _birth = date);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    return BlocListener<AuthBloc, AuthState>(
-      listenWhen: (p, c) =>
-          p.kycStatus != c.kycStatus || p.kycError != c.kycError,
-      listener: (context, state) {
-        if (state.kycStatus == KycStatus.verified) {
-          Navigator.of(context).pop();
-          AppSnackbar.success(
-            context,
-            AppLocalizations.getString(context, 'profile.identityUpdated'),
-          );
-          context.read<AccountBloc>().add(const FetchProfileEvent());
-        } else if (state.kycStatus == KycStatus.error &&
-            state.kycError != null) {
-          AppSnackbar.error(context, state.kycError!);
-        }
-      },
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: cs.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
+    final verified = _verified;
+    final international = PlatformDispatcherLocale.regionOutsideKenya(context);
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: const Text('Update your identity'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (verified != null) ...[
+                const Text('ID verified'),
+                Text(
+                  "Name: ${verified['first_name'] ?? ''} ${verified['last_name'] ?? ''}",
                 ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            Text(
-              AppLocalizations.getString(
-                context,
-                'profile.updateIdentityTitle',
-              ),
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              AppLocalizations.getString(context, 'profile.updateIdentityHelp'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontSize: 13,
-                height: 1.45,
-                color: cs.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            Text(
-              AppLocalizations.getString(
-                context,
-                'profile.idType',
-              ).toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.0,
-                color: cs.onSurface.withValues(alpha: 0.5),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _RadioRow<IdType>(
-              value: IdType.nationalId,
-              group: _idType,
-              label: AppLocalizations.getString(
-                context,
-                'profile.idTypeNational',
-              ),
-              onChanged: (v) => setState(() => _idType = v),
-            ),
-            _RadioRow<IdType>(
-              value: IdType.maisha,
-              group: _idType,
-              label: AppLocalizations.getString(
-                context,
-                'profile.idTypeMaisha',
-              ),
-              onChanged: (v) => setState(() => _idType = v),
-            ),
-
-            const SizedBox(height: AppSpacing.md),
-            SoftInput(
-              controller: _idCtrl,
-              label: AppLocalizations.getString(context, 'profile.idNumber'),
-              hint: AppLocalizations.getString(
-                context,
-                'profile.identityNumberExample',
-              ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            ),
-
-            const SizedBox(height: AppSpacing.lg),
-            BlocBuilder<AuthBloc, AuthState>(
-              builder: (context, state) {
-                final loading = state.kycStatus == KycStatus.verifying;
-                return AppPrimaryButton(
-                  onPressed: (!_canSubmit || loading) ? null : _submit,
-                  label: AppLocalizations.getString(
-                    context,
-                    'profile.updateIdentity',
+                Text("Gender: ${verified['gender'] ?? ''}"),
+                Text("Date of birth: ${verified['date_of_birth'] ?? ''}"),
+              ] else ...[
+                const Text(
+                  "We'll verify your name, gender, and date of birth against your ID again.",
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: _type,
+                  decoration: const InputDecoration(labelText: 'ID type'),
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'national_id',
+                      child: Text('National ID'),
+                    ),
+                    const DropdownMenuItem(
+                      value: 'maisha_card',
+                      child: Text('Maisha Card'),
+                    ),
+                    if (international)
+                      const DropdownMenuItem(
+                        value: 'passport',
+                        child: Text('Passport'),
+                      ),
+                  ],
+                  onChanged: _busy
+                      ? null
+                      : (type) => setState(() {
+                          _type = type!;
+                          _resetLookup();
+                        }),
+                ),
+                _field(
+                  _id,
+                  switch (_type) {
+                    'passport' => 'Passport number',
+                    'maisha_card' => 'Maisha Number',
+                    _ => 'National ID number',
+                  },
+                  keyboard: _passport
+                      ? TextInputType.text
+                      : TextInputType.number,
+                  onChanged: (_) => setState(_resetLookup),
+                ),
+                if (_passport)
+                  FutureBuilder<List<dynamic>>(
+                    future: _countries,
+                    builder: (context, snapshot) => DropdownMenu<String>(
+                      expandedInsets: EdgeInsets.zero,
+                      label: const Text('Country that issued your passport'),
+                      enableFilter: true,
+                      requestFocusOnTap: true,
+                      enabled: !_busy && snapshot.hasData,
+                      dropdownMenuEntries: [
+                        for (final row
+                            in (snapshot.data ?? []).whereType<Map>())
+                          DropdownMenuEntry(
+                            value: row['code'] as String,
+                            label: row['name'] as String,
+                          ),
+                      ],
+                      onSelected: (country) =>
+                          setState(() => _country = country),
+                    ),
                   ),
-                  borderRadius: AppRadius.md,
-                  color: AppColors.primaryColor,
-                );
-              },
-            ),
-          ],
+                if (_manual) ...[
+                  _field(_first, 'First name'),
+                  _field(_last, 'Surname'),
+                  _field(_other, 'Other name (optional)'),
+                  DropdownButtonFormField<String>(
+                    initialValue: _gender,
+                    decoration: const InputDecoration(labelText: 'Gender'),
+                    items: const [
+                      DropdownMenuItem(value: 'female', child: Text('Female')),
+                      DropdownMenuItem(value: 'male', child: Text('Male')),
+                    ],
+                    onChanged: _busy
+                        ? null
+                        : (gender) => setState(() => _gender = gender),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : _pickBirthDate,
+                    child: Text(
+                      _birth == null
+                          ? 'Date of birth'
+                          : DateFormat.yMMMd().format(_birth!),
+                    ),
+                  ),
+                ],
+              ],
+              if (_error case final error?) Text(error),
+              if (_canRequestManual && !_manual && verified == null)
+                TextButton(
+                  onPressed: () => setState(() => _manualRequested = true),
+                  child: const Text('Enter my details myself'),
+                ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () {
+                    if (verified == null) {
+                      Navigator.of(context).pop();
+                    } else {
+                      setState(() {
+                        _verified = null;
+                        for (final controller in [_id, _first, _last, _other]) {
+                          controller.clear();
+                        }
+                        _gender = null;
+                        _country = null;
+                        _birth = null;
+                        _resetLookup();
+                      });
+                    }
+                  },
+            child: Text(verified == null ? 'Cancel' : 'Use a different ID'),
+          ),
+          FilledButton(
+            onPressed: _busy || (verified == null && !_valid) ? null : _submit,
+            child: Text(
+              verified == null
+                  ? _busy
+                        ? 'Verifying…'
+                        : 'Verify ID'
+                  : _busy
+                  ? 'Applying…'
+                  : 'Apply',
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    TextInputType? keyboard,
+    ValueChanged<String>? onChanged,
+  }) => TextField(
+    controller: controller,
+    decoration: InputDecoration(labelText: label),
+    keyboardType: keyboard,
+    enabled: !_busy,
+    onChanged: onChanged ?? (_) => setState(() {}),
+  );
 }
 
-class _RadioRow<T> extends StatelessWidget {
-  const _RadioRow({
-    required this.value,
-    required this.group,
-    required this.label,
-    required this.onChanged,
-  });
-
-  final T value;
-  final T group;
-  final String label;
-  final ValueChanged<T> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final selected = value == group;
-
-    return InkWell(
-      onTap: () => onChanged(value),
-      borderRadius: AppRadius.smAll,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Row(
-          children: [
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? cs.primary : cs.outlineVariant,
-                  width: selected ? 6 : 1.5,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: cs.onSurface,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+class PlatformDispatcherLocale {
+  static bool regionOutsideKenya(BuildContext context) {
+    final region = View.of(context).platformDispatcher.locale.countryCode;
+    return region != null && region != 'KE';
   }
 }

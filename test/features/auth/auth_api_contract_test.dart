@@ -4,8 +4,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_wellness/core/api_client/client/api_client.dart';
+import 'package:my_wellness/core/api_client/endpoints/api_endpoints.dart';
 import 'package:my_wellness/core/api_client/interceptors/auth_interceptor.dart';
 import 'package:my_wellness/core/errors/exceptions.dart';
+import 'package:my_wellness/features/account/data/datasources/account_remote_datasource.dart';
 import 'package:my_wellness/features/auth/data/datasources/auth_local_datasource.dart';
 import 'package:my_wellness/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:my_wellness/features/auth/data/models/signup_request_model.dart';
@@ -13,6 +15,75 @@ import 'package:my_wellness/features/auth/data/models/user_model.dart';
 import 'package:my_wellness/features/auth/domain/entities/signup_pending_entity.dart';
 
 void main() {
+  test(
+    'auth interceptor attaches a bearer token only on protected requests',
+    () async {
+      for (final protected in [true, false]) {
+        final fixture = await _ServerFixture.start(
+          response: const {},
+          accessToken: 'fixture-token',
+        );
+        addTearDown(fixture.close);
+        await fixture.client.get<Map<String, dynamic>>(
+          url: protected ? ApiEndpoints.shrVisitMine : '/api/auth/countries/',
+          options: protected ? ApiClient.protected : ApiClient.open,
+        );
+        final request = await fixture.request;
+        expect(
+          request.authorization,
+          protected ? 'Bearer fixture-token' : isNull,
+        );
+      }
+    },
+  );
+
+  group('account API contract', () {
+    test('requests raw only for account settings', () async {
+      for (final raw in [false, true]) {
+        final fixture = await _ServerFixture.start(response: const {});
+        addTearDown(fixture.close);
+        await AccountRemoteDataSourceImpl(fixture.client).getProfile(raw: raw);
+        final request = await fixture.request;
+        expect(request.path, '/api/health-profile/');
+        expect(request.query, raw ? {'raw': '1'} : <String, String>{});
+      }
+    });
+
+    test(
+      'sends both passwords and surfaces current-password validation',
+      () async {
+        final fixture = await _ServerFixture.start(
+          statusCode: 400,
+          response: const {
+            'error': {
+              'detail': {
+                'current_password': ['Your current password is not correct.'],
+              },
+            },
+          },
+        );
+        addTearDown(fixture.close);
+        await expectLater(
+          AccountRemoteDataSourceImpl(
+            fixture.client,
+          ).changePassword('old-password', 'new-password'),
+          throwsA(
+            isA<ValidationException>().having(
+              (error) => error.message,
+              'message',
+              'Your current password is not correct.',
+            ),
+          ),
+        );
+        final request = await fixture.request;
+        expect(request.path, '/api/auth/change-password/');
+        expect(request.json, {
+          'current_password': 'old-password',
+          'new_password': 'new-password',
+        });
+      },
+    );
+  });
   group('auth API contract', () {
     test('preserves structured confirmation errors for OTP routing', () async {
       final fixture = await _ServerFixture.start(
@@ -126,10 +197,17 @@ void main() {
 }
 
 class _CapturedRequest {
-  const _CapturedRequest({required this.path, required this.json});
+  const _CapturedRequest({
+    required this.path,
+    required this.json,
+    required this.query,
+    this.authorization,
+  });
 
   final String path;
   final Map<String, dynamic> json;
+  final Map<String, String> query;
+  final String? authorization;
 }
 
 class _ServerFixture {
@@ -146,6 +224,7 @@ class _ServerFixture {
   static Future<_ServerFixture> start({
     required Map<String, dynamic> response,
     int statusCode = 200,
+    String? accessToken,
   }) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final requestCompleter = Completer<_CapturedRequest>();
@@ -156,7 +235,14 @@ class _ServerFixture {
           : jsonDecode(raw) as Map<String, dynamic>;
       if (!requestCompleter.isCompleted) {
         requestCompleter.complete(
-          _CapturedRequest(path: request.uri.path, json: body),
+          _CapturedRequest(
+            path: request.uri.path,
+            json: body,
+            query: request.uri.queryParameters,
+            authorization: request.headers.value(
+              HttpHeaders.authorizationHeader,
+            ),
+          ),
         );
       }
       request.response.statusCode = statusCode;
@@ -166,7 +252,7 @@ class _ServerFixture {
     });
 
     final baseUrl = 'http://${server.address.host}:${server.port}';
-    final local = _FakeAuthLocalDataSource();
+    final local = _FakeAuthLocalDataSource(accessToken: accessToken);
     final client = ApiClient(baseUrl, AuthInterceptor(local, baseUrl));
     return _ServerFixture._(
       server: server,
@@ -179,6 +265,9 @@ class _ServerFixture {
 }
 
 class _FakeAuthLocalDataSource implements AuthLocalDataSource {
+  _FakeAuthLocalDataSource({this.accessToken});
+
+  final String? accessToken;
   @override
   bool get isLoggedIn => false;
 
@@ -189,7 +278,7 @@ class _FakeAuthLocalDataSource implements AuthLocalDataSource {
   Future<void> clearPendingSignup() async {}
 
   @override
-  Future<String?> getAccessToken() async => null;
+  Future<String?> getAccessToken() async => accessToken;
 
   @override
   Future<SignupPendingEntity?> getPendingSignup() async => null;

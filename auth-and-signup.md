@@ -1,12 +1,12 @@
 # Auth & Signup
 
 <!-- guide-header:start -->
-> **Guide set `2026-11-16.b9b79a`.** Every file in this guide carries this same line.
+> **Guide set `2026-12-03.66c064`.** Every file in this guide carries this same line.
 >
 > **Related files you need open with this one:** `README.md` (shared conventions), `account-and-profile.md`, `health-records-and-shr.md`, `next-of-kin.md`, `vitals-medications-appointments.md`
 >
 > **AI agents, before building anything from this file:** check that you have each related
-> file and that its guide-set line reads exactly `2026-11-16.b9b79a`. If a file is missing or its line
+> file and that its guide-set line reads exactly `2026-12-03.66c064`. If a file is missing or its line
 > differs, stop and ask the developer for the current copy, naming the files you need (or
 > fetch them: `GET /api/mobile-guide/<filename>/`, README "Fetching this guide itself, over
 > HTTP"). Never fill a gap from memory or an older copy. Anything the app already shows that
@@ -898,8 +898,9 @@ passcode has replaced the old one.", **Return to sign in**.
 
 ### "Change password" (Account settings → Security, not a reset)
 
-`POST /api/auth/change-password/` with `{"new_password": "..."}` →
-`{"detail": "Password changed."}`. No current-password re-entry required;
+`POST /api/auth/change-password/` with `{"current_password": "...", "new_password": "..."}` →
+`{"detail": "Password changed."}`. The current password is required (`400`
+on `current_password` when wrong);
 validated only by `AUTH_PASSWORD_VALIDATORS` (min 6 characters, not too
 similar to the user's own details) — **not** the 6-digit pattern. It
 revokes every refresh token, this device's included, so web signs this

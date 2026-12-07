@@ -80,10 +80,7 @@ class _Body extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             _AnswerTile(
-              label: AppLocalizations.getString(
-                context,
-                'vitals.feelingFine',
-              ),
+              label: AppLocalizations.getString(context, 'vitals.feelingFine'),
               selected: false,
               enabled: !isSubmitting,
               onTap: () => context.read<VitalsCaptureBloc>().add(

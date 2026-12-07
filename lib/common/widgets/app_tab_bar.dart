@@ -6,12 +6,16 @@ class AppTabBar extends StatelessWidget implements PreferredSizeWidget {
   final TabController controller;
   final List<String> tabs;
   final List<String?> heroTags;
+  final bool isScrollable;
+  final ValueChanged<int>? onTap;
 
   const AppTabBar({
     super.key,
     required this.controller,
     required this.tabs,
     this.heroTags = const <String?>[],
+    this.isScrollable = false,
+    this.onTap,
   });
 
   @override
@@ -21,6 +25,9 @@ class AppTabBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     return TabBar(
       controller: controller,
+      isScrollable: isScrollable,
+      tabAlignment: isScrollable ? TabAlignment.start : null,
+      onTap: onTap,
       indicatorColor: AppColors.textOnPrimary,
       indicatorWeight: 2,
       indicatorSize: TabBarIndicatorSize.label,

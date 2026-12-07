@@ -54,7 +54,9 @@ class AuthInterceptor extends Interceptor {
         return handler.next(err);
       }
 
-      final refresh = await _handleTokenRefresh();
+      final refresh = await _handleTokenRefresh(
+        err.requestOptions.headers['X-Mobile-Client-Secret'] as String?,
+      );
 
       if (refresh.token != null) {
         return handler.resolve(
@@ -68,7 +70,9 @@ class AuthInterceptor extends Interceptor {
     return handler.next(err);
   }
 
-  Future<({String? token, bool invalid})> _handleTokenRefresh() async {
+  Future<({String? token, bool invalid})> _handleTokenRefresh(
+    String? mobileClientSecret,
+  ) async {
     if (_refreshTokenCompleter != null &&
         !_refreshTokenCompleter!.isCompleted) {
       return (token: await _refreshTokenCompleter!.future, invalid: false);
@@ -86,6 +90,9 @@ class AuthInterceptor extends Interceptor {
       final response = await _refreshDio.post(
         ApiEndpoints.authTokenRefresh,
         data: {'refresh': refreshToken},
+        options: Options(
+          headers: {'X-Mobile-Client-Secret': ?mobileClientSecret},
+        ),
       );
 
       final access = response.data['access'] as String?;

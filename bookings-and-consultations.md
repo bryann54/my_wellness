@@ -1,12 +1,12 @@
 # Bookings & Consultations
 
 <!-- guide-header:start -->
-> **Guide set `2026-11-16.b9b79a`.** Every file in this guide carries this same line.
+> **Guide set `2026-12-03.66c064`.** Every file in this guide carries this same line.
 >
 > **Related files you need open with this one:** `README.md` (shared conventions), `annual-wellness-plan.md`, `assessments.md`, `health-records-and-shr.md`, `payments-and-packages.md`, `vitals-medications-appointments.md`
 >
 > **AI agents, before building anything from this file:** check that you have each related
-> file and that its guide-set line reads exactly `2026-11-16.b9b79a`. If a file is missing or its line
+> file and that its guide-set line reads exactly `2026-12-03.66c064`. If a file is missing or its line
 > differs, stop and ask the developer for the current copy, naming the files you need (or
 > fetch them: `GET /api/mobile-guide/<filename>/`, README "Fetching this guide itself, over
 > HTTP"). Never fill a gap from memory or an older copy. Anything the app already shows that
@@ -27,7 +27,7 @@ Covers: the **Individual check-up**, the booking requests raised from
 assessment results and vitals (navigator requests and referral visits),
 the four-step **facility booking** screen, the patient's own bookings on
 **Appointments** and the booking-detail page, and care-navigation
-referrals. **My Health
+referrals, and the **Second Medical Opinion** document review (§8). **My Health
 Journey** is no longer on web (§7). See [`README.md`](./README.md) for the shared envelope (auth
 header, error shape, phone format, async-settlement semantics).
 
@@ -231,8 +231,8 @@ Two more endpoints:
 
 - `GET /api/facilities/patient-search/?q=<name>`: a name search (web
   sends it at 2+ characters) returning up to 20 `Facility` objects. With
-  `&urgency=planned|urgent` each facility also carries `suitability`
-  (§6). It backs step 2 of the facility booking screen (§6, with
+  `&urgency=planned|urgent` each facility also carries `suitability`,
+  `service_evidence` and `notices` (§6, "Service evidence and notices"). It backs step 2 of the facility booking screen (§6, with
   `urgency`) and the Appointments "Edit appointment" dialog's "Link a
   facility (optional)" (without it; see
   [`vitals-medications-appointments.md`](./vitals-medications-appointments.md)).
@@ -408,7 +408,9 @@ unsuitable facility is refused with `400` and the suitability `message`:
 { "error": { "detail": { "detail": "Facility level or required clinical service has not been verified by the registry.", "code": "facility_not_suitable" }, "status_code": 400 } }
 ```
 
-An unknown or inactive `facility_id` is `404`.
+An unknown or inactive `facility_id` is `404`. So is one the registry reports deregistered,
+under an open regulatory case (`DEC_CASE`) or not licensed: such facilities are never in any
+list either.
 
 **Response** (`200`; the same shape as each `referrals/mine/` entry and the
 single-referral `GET`):
@@ -422,7 +424,7 @@ single-referral `GET`):
   "escalation_category_display": "Routine Clinical Referral",
   "required_services": [{ "code": "…", "name": "…" }],
   "reason": "…",
-  "recommended_facility": { /* Facility, §3 */ },
+  "recommended_facility": { /* Facility, §3, with suitability, service_evidence and notices for this referral */ },
   "score_breakdown": { "service_match": 0.0, "...": 0.0, "total": 0.0 },
   "candidate_facilities": [{ "id": "<uuid>", "name": "…", "total_score": 87.5 }],
   "distance_km": "4.20", "travel_time_minutes": 12,
@@ -454,8 +456,31 @@ single-referral `GET`):
   over the HIE.
 
 **Facility candidates response:**
-`{ "urgency": "planned" | "urgent", "required_services": [{ "code", "name" }], "candidates": [{ "facility": {Facility}, "distance_km", "travel_time_minutes", "total_score", "suitability": { "ok", "title", "message", "urgent_note" } }], "reason": "…" }`.
+`{ "urgency": "planned" | "urgent", "required_services": [{ "code", "name" }], "notices": [Notice], "candidates": [{ "facility": {Facility}, "distance_km", "travel_time_minutes", "total_score", "suitability": { "ok", "title", "message", "urgent_note" }, "service_evidence": {ServiceEvidence}, "notices": [Notice] }], "reason": "…" }`.
 `distance_km` here is a number or `null`; see "Choosing a facility" below.
+
+### Service evidence and notices
+
+No facility's services have been confirmed by our team yet: every suggestion is matched by
+its level of care. The server says so on every facility, and adds the notices that go with a
+referral. Show them as given; don't work out your own.
+
+- **Every `Facility`** carries `ownership_type`: `"public" | "private" | "faith_based" |
+  "other" | "unknown"`.
+- **`service_evidence`** (each candidate, and each facility when `urgency` is known):
+  `{ "status": "unverified", "label": "Not yet confirmed", "message": "Matched by its level of
+  care. We have not confirmed that it offers the service you need. Call before you go." }`.
+  When urgent the message ends "Go now: an emergency service can stabilise you and transfer
+  you if needed." `status` can later be `facility_confirmed`, `officially_documented` or
+  `unavailable_or_suspended`; show `label` and `message` whatever it is, and never call a
+  facility's services available or confirmed yourself.
+- **`notices`**: a list of `{ "key", "title", "text" }`, in order:
+  - on the candidates response: `coverage_reminder` ("Your cover") and `emergency_override`
+    ("Emergency care comes first") when planned; only `emergency_override` when urgent;
+  - on a private facility (planned only): `private_facility` ("Private facility", "Private
+    hospitals generally charge higher consultation, investigation and treatment fees than
+    public facilities. Confirm charges before booking.").
+  Nothing about cost or cover is ever shown before emergency care.
 
 ### Where web generates referrals
 
@@ -502,11 +527,29 @@ GET /api/care-navigation/referrals/from-bp-reading/<reading_id>/facility-candida
 GET /api/care-navigation/referrals/from-bs-reading/<reading_id>/facility-candidates/
 → { "urgency": "planned" | "urgent", "required_services": [...], "reason": "...",
     "timeframe": "Arrange an appointment within 1–2 weeks." | null,
-    "candidates": [{ "facility": {...}, "distance_km", "travel_time_minutes", "total_score", "suitability": {...} }] }
+    "notices": [...],
+    "candidates": [{ "facility": {...}, "distance_km", "travel_time_minutes", "total_score", "suitability": {...},
+                     "service_evidence": {...}, "notices": [...] }] }
 ```
 
 A session that can't be referred is a `404`. `urgency` decides every
-"planned vs urgent" text below. `timeframe` (session candidates only) is the
+"planned vs urgent" text below.
+
+Which facilities are listed is decided by the server (since 2026-11-27):
+
+- **`urgent`:** only level 5 or 6 hospitals, nearest first, even outside the person's county, and
+  never further than a maximum radius (100 km straight-line by default, server setting
+  `URGENT_CARE_MAX_KM`). Distance is measured from the shared location, or else the home county's
+  headquarters town, to the hospital's exact coordinates or else its county's headquarters town.
+  Nothing in range gives an empty `candidates`: show the "No suitable emergency facility was found
+  nearby" message.
+- **`planned`** (for example someone with a blood pressure reading who answered that they feel
+  well): only facilities in the person's county or sub-county from their profile. Level 5 and 6
+  hospitals are left out when a lower-level facility there offers the service needed.
+- **Fallbacks:** a step that would leave nothing is skipped (no county on the profile, or no
+  facility on file there).
+
+The app only shows the `candidates` it gets; never filter or re-rank them by level or area itself. `timeframe` (session candidates only) is the
 result's own clinical review timeframe, today only for Depression, Anxiety and
 Stress, and `null` otherwise or when urgent. When it's set, it replaces every
 "within one month" in the planned texts below: the result card's line, step 2's
@@ -578,7 +621,9 @@ to step 1).
   - Once picked, show a box with `suitability.title`, `suitability.message`,
     "Level <n> · <town> · <county> · Registry information only; receiving
     services and current capacity must be confirmed.", `urgent_note` when
-    set, and "View national facility registry ↗".
+    set, **"<service_evidence.label>.** <service_evidence.message>", and "View national
+    facility registry ↗". Below it, when suitable, the facility's own `notices` (the private-fee
+    notice for a private facility) as amber boxes, `title` in bold over `text`.
   - If `suitability.ok` is false, add "Choose an eligible alternative or
     use system-assisted search." and up to 5 buttons ("<name> · Level <n>")
     from the on-open candidates whose `suitability.ok` is true; tapping one
@@ -595,7 +640,9 @@ to step 1).
     distances last). Each row: name, "Level <n> · <town> · <county>",
     "<n> km away" ("<n> m away" under 1 km, "Distance unavailable" when
     null), a status "Potential match · confirm services" (`ok`) or "Not
-    verified for this pathway", and `suitability.message`.
+    verified for this pathway", `suitability.message`, and for a suitable row
+    "**<service_evidence.label>.** <service_evidence.message>". A picked row also shows its
+    own `notices`.
   - Tapping an unsuitable row only toasts "This facility is not cleared
     for the services required. Choose an eligible alternative." Tapping a
     suitable one keeps only that row, plus "Facility selected. Other
@@ -628,8 +675,9 @@ channel is verified."
   "Immediate emergency assessment — any day or time"), "Selected
   healthcare facility", "Facility level" ("Level <n>" or "Not
   confirmed"), "Estimated distance" ("<distance> · straight line", near me
-  only) and "Service status" ("Registry information only; current service
-  availability unconfirmed").
+  only) and "Service status" ("<service_evidence.label>. <service_evidence.message>").
+- The picked facility's `notices`, then the candidates response's `notices`, each as a box
+  (`emergency_override` red, the others amber), `title` in bold over `text`.
 - Urgent only: "⚠  Immediate care — any day, any time" / "Attend an
   appropriate emergency service **immediately, including nights, weekends
   and public holidays**. No visit date, time slot or booking is required.
@@ -691,13 +739,16 @@ tick:
   capacity and admission are confirmed by the facility.").
 - "Facility & referral details": "Referral method" ("Preferred facility"
   / "System-assisted referral"), "Facility", "Location", "Facility level",
+  "Facility services" ("<service_evidence.label>. <service_evidence.message>"),
   "Distance" ("<distance> (straight-line estimate)", near me only), "Care
   priority" ("Clinical review within one month" / "Immediate emergency
   evaluation — any day/time"), "Appointment / referral status" ("Booking
-  request received · a navigator will confirm" / "Seek immediate care ·
+  request received · a navigator will confirm" while the booking is `pending` or `paid`,
+  "Visit confirmed" only once it is `confirmed`; urgent: "Seek immediate care ·
   request sent to the facility"), "Assessment summary sharing" and
   "Additional medical records" ("Authorized" / "Not authorized", from the
   booking's consent fields).
+- The same notices as step 3, after the details.
 - Urgent only: "⚠  Seek immediate care now" / "Do not delay emergency care
   while waiting for referral coordination, facility acceptance or record
   transfer. Seek emergency assistance and attend a suitable healthcare
@@ -730,9 +781,17 @@ Authorization: Bearer <access>
 No body. Queues an email to the account's own email address and returns
 `202` `{ "status": "queued" }`; the email is sent in the background.
 Subject: "My Wellness Health | Your referral details and next steps".
-It lists the facility, facility level, care priority, visit timing,
-booking status and the two sharing consents, worded for the result's
-urgency. If the account has no email address, `400`:
+It says why the patient was referred (the check or reading, its date and
+what it found; confidential checks name nothing and ask the patient to
+sign in), then lists the facility, address, phone, facility level, SHA
+cover, care priority, visit timing, booking status, the report reference
+and the two sharing consents, worded for the result's urgency. It also
+has a directions link, a note to share the report with the health
+worker and an "Open my report" link (sign-in required, never an
+attachment), what to bring, warning signs (planned care only) and what
+happens next (a navigator calls within 24 hours). An urgent result drops
+the booking status and care priority rows. The app does not build any of
+this; it only calls the endpoint. If the account has no email address, `400`:
 
 ```json
 { "error": { "detail": { "detail": "Add an email address to your account to receive this summary.", "code": "no_email" }, "status_code": 400 } }
@@ -858,6 +917,96 @@ a card:
   <created_at date>" plus a `status` badge) that expands to its timeline,
   rendered exactly as in §5.
 
+## 8. Second Medical Opinion (document review)
+
+Web: https://staging.mywellnesshealth.co.ke/second-opinion (sidebar "Second Opinion").
+Build the same two screens: the start/list screen and the request screen
+(`/second-opinion/<id>`), with the same wording. The backend decides everything
+below; the app only renders the fields and calls the actions.
+
+**How it works.** The patient picks **GP** or **Consultant**, agrees to share their
+documents, answers what they want answered and how long they've had symptoms, uploads
+PDFs or photos, then sends it. Sending charges once (the normal booking payment) unless
+an included review covers it. A clinician claims it and sends a signed PDF opinion
+within `review_hours` (72). They may ask for more documents (the request reopens for
+uploads) or say they'll call. Not available inside someone else's account (403): the
+documents are the account holder's to share.
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/second-opinions/options/` | Prices, included-review flags, duration choices, upload limits, consent text |
+| `GET /api/second-opinions/` | The patient's requests, newest first |
+| `POST /api/second-opinions/` | `{"clinician_tier": "gp" \| "consultant"}`: starts one, or returns the unsent one for that tier (201) |
+| `GET /api/second-opinions/<id>/` | One request |
+| `PATCH /api/second-opinions/<id>/` | Any of `question` (≤1000), `symptoms` (≤2000), `symptom_duration`, `consent` (bool). Only while `status` is `draft` |
+| `POST /api/second-opinions/<id>/documents/` | multipart, field `file`. One file per call |
+| `GET /api/second-opinions/<id>/documents/<doc_id>/` | The file itself |
+| `DELETE /api/second-opinions/<id>/documents/<doc_id>/` | Only when the document's `can_remove` is true (204) |
+| `POST /api/second-opinions/<id>/submit/` | Sends it (see below) |
+| `POST /api/second-opinions/<id>/send-more/` | After adding what the clinician asked for |
+| `GET /api/second-opinions/<id>/opinion/` | The signed opinion, once `opinion_ready` (404 `not_ready` before) |
+
+`GET /api/second-opinions/options/`:
+
+```json
+{
+  "tiers": [
+    {"value": "gp", "label": "GP", "price_kes": 1000, "credit_available": false},
+    {"value": "consultant", "label": "Consultant", "price_kes": 2500, "credit_available": false}
+  ],
+  "review_hours": 72,
+  "symptom_durations": [{"value": "under_a_week", "label": "Less than a week"}, "..."],
+  "max_documents": 15,
+  "max_document_mb": 10,
+  "accepted_types": ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"],
+  "consent_text": "I agree to share these documents and my answers with a My Wellness Health clinician for this second opinion."
+}
+```
+
+A request:
+
+```json
+{
+  "id": "uuid", "reference": "SO-1A2B3C4D", "booking_id": "uuid",
+  "clinician_tier": "gp", "clinician_tier_label": "GP", "price_kes": 1000,
+  "status": "draft", "status_label": "Not sent yet",
+  "question": "", "symptoms": "", "symptom_duration": "", "symptom_duration_label": "",
+  "consent": false,
+  "documents": [{"id": "uuid", "filename": "scan.pdf", "content_type": "application/pdf",
+                 "size_bytes": 20480, "uploaded_at": "...", "from_patient": true, "can_remove": true}],
+  "missing": ["consent", "question", "symptom_duration", "documents"],
+  "can_edit": true, "can_upload": true, "awaiting_payment": false, "credit_available": false,
+  "submitted_at": null, "due_at": null, "more_info_request": "", "clinician_will_call": false,
+  "opinion_ready": false, "completed_at": null, "decline_reason": "", "created_at": "..."
+}
+```
+
+`status`: `draft`, `awaiting_review`, `in_review`, `more_info`, `completed`, `declined`.
+Show `status_label`, except show "Awaiting payment" while `awaiting_payment` is true.
+Show the send button disabled while `missing` is non-empty, and list what's missing.
+`clinician_will_call` true: show web's red "A clinician needs to speak with you and will
+call you shortly..." box. `more_info`: show `more_info_request`, allow uploads, then
+`send-more`.
+
+**Submit** returns:
+
+```json
+{"payment_required": true, "credit_used": false, "price_kes": 1000, "second_opinion": { "...": "the request" }}
+```
+
+`payment_required` true: pay with the normal booking payment (Payments guide), target
+`booking_id`, amount `price_kes`. The request moves to `awaiting_review` when the
+payment settles; poll `GET /api/second-opinions/<id>/` every few seconds while
+`awaiting_payment` is true. `credit_used` true: nothing to pay; it's already sent.
+
+**Errors** are `{"detail", "code"}` (plus `missing` for `incomplete`):
+`incomplete` (with `missing`), `already_sent`, `uploads_closed`, `unsupported_file`,
+`file_too_large`, `too_many_files`, `empty_file`, `under_review`, `nothing_requested`,
+`invalid_tier`, `invalid_duration`, `not_found` (404), `not_ready` (404). Show `detail`.
+
+Files are checked by their content, not the name: PDF, JPEG, PNG, WebP or HEIC, up to
+10 MB each, up to 15 per request.
+
 ---
 
-Last verified against the code on 2026-11-11.
+Last verified against the code on 2026-11-11 (§8 on 2026-11-25).

@@ -10,7 +10,9 @@ import 'package:my_wellness/features/notifications/data/notification_service.dar
 import 'package:my_wellness/features/notifications/presentation/bloc/notifications_bloc.dart';
 
 class NotificationPermissionSheet extends StatelessWidget {
-  const NotificationPermissionSheet({super.key});
+  const NotificationPermissionSheet({super.key, this.embedded = false});
+
+  final bool embedded;
 
   static Future<void> show(BuildContext context) {
     // Make sure what we show reflects the system right now.
@@ -53,8 +55,8 @@ class NotificationPermissionSheet extends StatelessWidget {
           p.preferencesError != c.preferencesError,
       builder: (context, state) {
         final bloc = context.read<NotificationsBloc>();
-        final configured = state.status != NotificationsStatus.notConfigured;
         final blocked = state.permission == NotificationPermission.denied;
+        final allowed = state.permission == NotificationPermission.granted;
 
         return SafeArea(
           child: Padding(
@@ -65,61 +67,63 @@ class NotificationPermissionSheet extends StatelessWidget {
               AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
             ),
             child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.82,
-              ),
+              constraints: embedded
+                  ? const BoxConstraints()
+                  : BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+                    ),
               child: SingleChildScrollView(
+                physics: embedded ? const NeverScrollableScrollPhysics() : null,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: cs.outlineVariant,
-                          borderRadius: BorderRadius.circular(2),
+                    if (!embedded)
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: cs.outlineVariant,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                       ),
-                    ),
                     const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      AppLocalizations.getString(
-                        context,
-                        'settings.alertPreferences',
+                    if (!embedded)
+                      Text(
+                        AppLocalizations.getString(
+                          context,
+                          'settings.alertPreferences',
+                        ),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface,
+                        ),
                       ),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface,
-                      ),
-                    ),
                     const SizedBox(height: AppSpacing.md),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerLow,
+                    Material(
+                      color: cs.surfaceContainerLow,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
                         borderRadius: AppRadius.mdAll,
-                        border: Border.all(
+                        side: BorderSide(
                           color: cs.outlineVariant.withValues(alpha: 0.5),
                         ),
                       ),
                       child: SwitchListTile.adaptive(
-                        value: state.pushEnabled,
-                        onChanged: (!configured || state.isUpdating)
+                        value: allowed,
+                        onChanged: state.isUpdating
                             ? null
-                            : (v) => v
-                                  ? bloc.add(const SetPushEnabledEvent(true))
-                                  : bloc.add(
-                                      const OpenNotificationSettingsEvent(),
-                                    ),
+                            : (_) => bloc.add(
+                                const OpenNotificationSettingsEvent(),
+                              ),
                         secondary: Icon(
-                          state.pushEnabled
+                          allowed
                               ? Icons.notifications_active_rounded
                               : Icons.notifications_off_outlined,
-                          color: state.pushEnabled
-                              ? cs.primary
-                              : cs.onSurfaceVariant,
+                          color: allowed ? cs.primary : cs.onSurfaceVariant,
                         ),
                         title: Text(
                           AppLocalizations.getString(
@@ -240,16 +244,17 @@ class NotificationPermissionSheet extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: AppSpacing.md),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      child: Text(
-                        AppLocalizations.getString(context, 'common.close'),
-                        style: TextStyle(
-                          color: cs.onSurface.withValues(alpha: 0.6),
-                          fontWeight: FontWeight.w600,
+                    if (!embedded)
+                      TextButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: Text(
+                          AppLocalizations.getString(context, 'common.close'),
+                          style: TextStyle(
+                            color: cs.onSurface.withValues(alpha: 0.6),
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -376,7 +381,7 @@ class _BlockedCallout extends StatelessWidget {
               child: Text(
                 AppLocalizations.getString(
                   context,
-                  'notifications.openSystemSettings',
+                  'notifications.openSettings',
                 ),
               ),
             ),

@@ -32,7 +32,7 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<AccountBloc>().add(const FetchProfileEvent());
+    context.read<AccountBloc>().add(const FetchProfileEvent(force: false));
   }
 
   @override

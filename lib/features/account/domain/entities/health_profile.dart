@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+typedef ProfileProgress = ({int filled, int total, int percent});
+
 class HealthProfile extends Equatable {
   final String email;
   final String fullName;
@@ -47,6 +49,9 @@ class HealthProfile extends Equatable {
   final bool shaEligibilityCheckable;
 
   final String? nationalIdNumber;
+  final String nationalIdType;
+  final String nationalIdCountry;
+  final ProfileProgress? progress;
 
   final bool analyticsOptOut;
   final bool shaDataSharingConsent;
@@ -88,6 +93,9 @@ class HealthProfile extends Equatable {
     this.shaNumber = '',
     this.shaEligibilityCheckable = false,
     this.nationalIdNumber,
+    this.nationalIdType = '',
+    this.nationalIdCountry = '',
+    this.progress,
     this.analyticsOptOut = false,
     this.shaDataSharingConsent = false,
   });
@@ -138,6 +146,9 @@ class HealthProfile extends Equatable {
     shaNumber,
     shaEligibilityCheckable,
     nationalIdNumber,
+    nationalIdType,
+    nationalIdCountry,
+    progress,
     analyticsOptOut,
     shaDataSharingConsent,
   ];

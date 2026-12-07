@@ -24,14 +24,6 @@ class RefreshPermissionEvent extends NotificationsEvent {
   const RefreshPermissionEvent();
 }
 
-class SetPushEnabledEvent extends NotificationsEvent {
-  final bool enabled;
-  const SetPushEnabledEvent(this.enabled);
-
-  @override
-  List<Object?> get props => [enabled];
-}
-
 class OpenNotificationSettingsEvent extends NotificationsEvent {
   const OpenNotificationSettingsEvent();
 }

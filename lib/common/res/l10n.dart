@@ -15,9 +15,7 @@ class AppLocalizations {
   }
 
   /// Legacy lookup. Prefer [t] for new code.
-  static String getString(BuildContext context, String key) {
-    return AppLocalizations.of(context)?.translate(key) ?? key;
-  }
+  static String getString(BuildContext context, String key) => t(context, key);
 
   /// Preferred API. Supports `{placeholder}` interpolation:
   ///
@@ -28,7 +26,11 @@ class AppLocalizations {
     String key, [
     Map<String, String>? params,
   ]) {
-    return AppLocalizations.of(context)?.translate(key, params) ?? key;
+    return (AppLocalizations.of(context) ?? _cache['en'])?.translate(
+          key,
+          params,
+        ) ??
+        '';
   }
 
   static const LocalizationsDelegate<AppLocalizations> delegate =
@@ -56,30 +58,35 @@ class AppLocalizations {
       Map<String, dynamic> jsonMap = json.decode(jsonString);
       _localizedStrings = jsonMap;
       return true;
-    } catch (e) {
-      print('Error loading translations: $e');
+    } catch (error) {
+      if (kDebugMode) debugPrint('Error loading translations: $error');
       return false;
     }
   }
 
-  String translate(String key, [Map<String, String>? params]) {
-    final keys = key.split('.');
+  String? _lookup(String key) {
     dynamic value = _localizedStrings;
 
-    for (final k in keys) {
-      if (value is Map<String, dynamic> && value.containsKey(k)) {
-        value = value[k];
-      } else {
-        return key;
-      }
+    for (final segment in key.split('.')) {
+      if (value is! Map<String, dynamic>) return null;
+      value = value[segment];
+    }
+    return value is String && value.trim().isNotEmpty ? value : null;
+  }
+
+  String translate(String key, [Map<String, String>? params]) {
+    final translation = _lookup(key) ?? _cache['en']?._lookup(key);
+    if (translation == null) {
+      assert(() {
+        debugPrint('Missing localization: $key');
+        return true;
+      }());
+      return '';
     }
 
-    var out = value?.toString() ?? key;
-
-    if (params != null && params.isNotEmpty) {
-      params.forEach((k, v) {
-        out = out.replaceAll('{$k}', v);
-      });
+    var out = translation;
+    for (final entry in params?.entries ?? const <MapEntry<String, String>>[]) {
+      out = out.replaceAll('{${entry.key}}', entry.value);
     }
 
     return out;

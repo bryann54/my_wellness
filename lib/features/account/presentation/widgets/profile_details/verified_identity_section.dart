@@ -10,19 +10,29 @@ import 'package:my_wellness/features/account/presentation/widgets/profile_detail
 import 'package:my_wellness/features/account/presentation/widgets/profile_details/profile_section_card.dart';
 
 class VerifiedIdentitySection extends StatelessWidget {
-  const VerifiedIdentitySection({super.key, required this.profile});
+  const VerifiedIdentitySection({
+    super.key,
+    required this.profile,
+    this.issuingCountry,
+    this.footer,
+  });
 
   final HealthProfile profile;
+  final String? issuingCountry;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
+    final id = profile.nationalIdNumber ?? '';
+    final verified = id.isNotEmpty;
+    final masked = id.length <= 4
+        ? '••••'
+        : '${id.substring(0, 2)}••••${id.substring(id.length - 2)}';
     return ProfileSectionCard(
       icon: Icons.verified_user_outlined,
-      title: AppLocalizations.getString(context, 'profile.verifiedIdentity'),
-      subtitle: AppLocalizations.getString(
-        context,
-        'profile.verifiedIdentityHelp',
-      ),
+      title: 'Identity details',
+      subtitle:
+          "Your name, gender and date of birth come from your National ID, Maisha Card or passport.",
       children: [
         ProfileReadOnlyRow(
           label: AppLocalizations.getString(context, 'profile.fullName'),
@@ -34,17 +44,14 @@ class VerifiedIdentitySection extends StatelessWidget {
           children: [
             Expanded(
               child: ProfileReadOnlyRow(
-                label: AppLocalizations.getString(context, 'profile.gender'),
+                label: AppLocalizations.getString(context, 'auth.gender'),
                 value: _genderLabel(context, profile.gender),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: ProfileReadOnlyRow(
-                label: AppLocalizations.getString(
-                  context,
-                  'profile.dateOfBirth',
-                ),
+                label: AppLocalizations.getString(context, 'auth.dateOfBirth'),
                 value: profile.dateOfBirth ?? '—',
               ),
             ),
@@ -52,24 +59,36 @@ class VerifiedIdentitySection extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         ProfileReadOnlyRow(
-          label: AppLocalizations.getString(context, 'profile.nationalId'),
-          value: profile.nationalIdNumber ?? '—',
+          label: profile.nationalIdType == 'passport'
+              ? 'Passport number (${issuingCountry ?? profile.nationalIdCountry})'
+              : 'National ID / Maisha number',
+          value: verified ? masked : 'Not provided',
         ),
         const SizedBox(height: AppSpacing.lg),
-        AppPrimaryButton(
-          onPressed: () => UpdateIdentitySheet.show(context),
-          label: AppLocalizations.getString(context, 'profile.updateIdentity'),
-          borderRadius: AppRadius.md,
-          color: AppColors.primaryColor,
-        ),
+        Text(verified ? 'Identity verified' : 'Identity not verified'),
+        if (!verified)
+          AppPrimaryButton(
+            onPressed: () => UpdateIdentitySheet.show(context),
+            label: AppLocalizations.getString(
+              context,
+              'profile.updateIdentity',
+            ),
+            borderRadius: AppRadius.md,
+            color: AppColors.primaryColor,
+          ),
+        ?footer,
       ],
     );
   }
 
   static String _genderLabel(BuildContext context, String raw) {
     if (raw.isEmpty) return '—';
-    final key = 'profile.gender.$raw';
-    final localized = AppLocalizations.getString(context, key);
-    return localized == key ? raw : localized;
+    final gender = raw.trim().toLowerCase();
+    if (!const {'male', 'female', 'other'}.contains(gender)) return '—';
+    final localized = AppLocalizations.getString(
+      context,
+      'profile.gender.$gender',
+    );
+    return localized.isEmpty ? '—' : localized;
   }
 }

@@ -5,6 +5,7 @@ import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/account_section_card.dart';
 import 'package:my_wellness/features/account/presentation/bloc/account_bloc.dart';
+import 'package:my_wellness/features/account/presentation/pages/settings_screen.dart';
 import 'package:my_wellness/features/account/presentation/widgets/menu_item_tile.dart';
 
 class AccountMenuSection extends StatelessWidget {
@@ -28,12 +29,15 @@ class AccountMenuSection extends StatelessWidget {
             context,
             'profile.accountDetails',
           ),
-          onTap: () {
-            final profile = state.profile;
-            if (profile != null) {
-              context.router.push(ProfileDetailsRoute(profile: profile));
-            }
-          },
+          onTap: () => context.router.root.pushPath(
+            AccountSettingsSection.profile.location,
+          ),
+        ),
+        const AccountSectionDivider(),
+        MenuItemTile(
+          icon: Icons.settings_outlined,
+          title: AppLocalizations.t(context, 'settings.accountTitle'),
+          onTap: () => context.router.push(const SettingsRoute()),
         ),
         const AccountSectionDivider(),
         MenuItemTile(
@@ -46,13 +50,6 @@ class AccountMenuSection extends StatelessWidget {
               context.router.push(PricingRoute());
             }
           },
-        ),
-        const AccountSectionDivider(),
-        MenuItemTile(
-          icon: Icons.settings_outlined,
-          title: AppLocalizations.getString(context, 'settings.title'),
-          subtitle: AppLocalizations.getString(context, 'settings.subtitle'),
-          onTap: () => context.router.push(const SettingsRoute()),
         ),
       ],
     );

@@ -2,6 +2,7 @@
   "appName": "my wellness",
   "common": {
     "open": "Fungua",
+    "available": "Inapatikana",
     "hello": "habari",
       "cancel": "Ghairi",
   "required": "Inahitajika",
@@ -655,7 +656,10 @@
     "nameInvalidCharacters": "Jina lina herufi zisizokubalika.",
     "nationalIdRequired": "Weka namba ya kitambulisho.",
     "nationalIdInvalid": "Weka namba sahihi ya kitambulisho.",
+    "nationalIdInvalidLength": "Weka namba ya kitambulisho yenye vibambo 4 hadi 20.",
     "passwordRequirements": "Tumia herufi kubwa na ndogo, namba na alama maalum.",
+    "passwordStrength": "Uimara wa nenosiri: {strength}",
+    "inputHint": "Andika ujumbe wako",
     "verifiedIdNotice": "Taarifa za kitambulisho zilizothibitishwa haziwezi kubadilishwa hapa.",
     "title": "Usajili wa mywellness",
    "constituency": "Eneo la Uchaguzi",
@@ -823,6 +827,8 @@
     "phoneInvalidLength": "Tafadhali weka namba sahihi ya simu (tarakimu 10-15)"
   },
    "notifications": {
+    "pushToggleTitle": "Arifa katika kifaa hiki",
+    "pushToggleSub": "Tumia mipangilio ya programu kwenye simu yako kuruhusu au kuzima arifa.",
     "blockedTitle": "Arifa zimezuiwa",
     "blockedBody": "Washa arifa katika mipangilio ya kifaa ili upokee vikumbusho.",
     "emptyTitle": "Hakuna arifa bado",
@@ -841,7 +847,16 @@
   "preferencesSaved": "Chaguo za arifa zimehifadhiwa.",
   "saveChoices": "Hifadhi chaguo"
   },
+  "webview": {
+    "failedToLoad": "Hatukuweza kupakia ukurasa huu."
+  },
   "settings": {
+    "accountTitle": "Mipangilio ya akaunti",
+    "general": "Jumla",
+    "nextOfKin": "Ndugu wa karibu",
+    "dangerZone": "Vitendo nyeti",
+    "privacyAndData": "Faragha na data yako",
+    "backToGeneral": "Rudi kwenye Jumla",
     
     "profile": "Wasifu",
     "manageAccount": "Simamia akaunti yako",
@@ -1197,6 +1212,7 @@
     "requesting": "Inaomba…",
     "refreshFromDha": "Onyesha upya kutoka DHA",
     "requestDhaConsent": "Omba idhini ya DHA",
+    "continueLinking": "Endelea kuunganisha",
     "dateUnavailable": "wakati mwingine",
     "refreshFailed": "Uonyeshaji upya umeshindikana. Rekodi zilizopakiwa awali bado zinaonyeshwa.",
     "loadFailedTitle": "Historia ya matibabu haipatikani",

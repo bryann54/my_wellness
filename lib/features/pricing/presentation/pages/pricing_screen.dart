@@ -541,14 +541,8 @@ class _PricingBodyState extends State<_PricingBody> {
     final phone = await CustomAlertDialog.show<String>(
       context: context,
       dialog: CustomAlertDialog(
-        title: AppLocalizations.getString(
-          context,
-          'pricing.mpesaPhoneTitle',
-        ),
-        message: AppLocalizations.getString(
-          context,
-          'pricing.mpesaPhoneBody',
-        ),
+        title: AppLocalizations.getString(context, 'pricing.mpesaPhoneTitle'),
+        message: AppLocalizations.getString(context, 'pricing.mpesaPhoneBody'),
         type: DialogType.info,
         content: _PhonePromptContent(
           initialPhone: enteredPhone,
@@ -557,9 +551,7 @@ class _PricingBodyState extends State<_PricingBody> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(
-              AppLocalizations.getString(context, 'common.cancel'),
-            ),
+            child: Text(AppLocalizations.getString(context, 'common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(enteredPhone.trim()),
@@ -731,14 +723,8 @@ class _PhonePromptContentState extends State<_PhonePromptContent> {
         autofocus: true,
         onChanged: widget.onChanged,
         decoration: InputDecoration(
-          labelText: AppLocalizations.getString(
-            context,
-            'auth.phoneNumber',
-          ),
-          hintText: AppLocalizations.getString(
-            context,
-            'pricing.phoneHint',
-          ),
+          labelText: AppLocalizations.getString(context, 'auth.phoneNumber'),
+          hintText: AppLocalizations.getString(context, 'pricing.phoneHint'),
           prefixIcon: const Icon(Icons.phone_rounded),
           filled: false,
           border: OutlineInputBorder(
@@ -965,7 +951,8 @@ class _QuoteCard extends StatelessWidget {
                     context,
                     'pricing.viewCheaperBundle',
                   ),
-              ),)
+                ),
+              ),
             ],
           ],
         ),

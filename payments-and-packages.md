@@ -1,12 +1,12 @@
 # Payments & Packages
 
 <!-- guide-header:start -->
-> **Guide set `2026-11-16.b9b79a`.** Every file in this guide carries this same line.
+> **Guide set `2026-12-03.66c064`.** Every file in this guide carries this same line.
 >
 > **Related files you need open with this one:** `README.md` (shared conventions), `assessments.md`, `auth-and-signup.md`, `bookings-and-consultations.md`, `push-notifications.md`, `vitals-medications-appointments.md`
 >
 > **AI agents, before building anything from this file:** check that you have each related
-> file and that its guide-set line reads exactly `2026-11-16.b9b79a`. If a file is missing or its line
+> file and that its guide-set line reads exactly `2026-12-03.66c064`. If a file is missing or its line
 > differs, stop and ask the developer for the current copy, naming the files you need (or
 > fetch them: `GET /api/mobile-guide/<filename>/`, README "Fetching this guide itself, over
 > HTTP"). Never fill a gap from memory or an older copy. Anything the app already shows that
@@ -78,7 +78,7 @@ Web uses these packages:
 | `premium` | Complete Care Package | same |
 | `cancer`, `metabolic`, `mental_health`, `sexual_urinary`, `endometriosis` | the package `label` | An assessment's own **"Assessment Locked"** screen, one package per category: Cancer, Metabolic, Mental health, Sexual & urinary, Reproductive health |
 | `workplace_wellbeing` | the package `label` | The same screen for a Corporate Workplace Wellbeing session. It's only reachable from the "Workplace Wellbeing check-in" card on the Dashboard, which shows when `profile.occupation` is set. The Plans & Pricing catalog leaves Workplace out (§1, "Plans & Pricing catalog") |
-| `vitals_tracking` | the package `label` | **Not used by web.** Web sends a locked Blood Pressure / Blood Sugar user to `/wellness-packages?service=monitor` (§2, "Deep links") and never shows a KES card for this package. The package and its STK push still work; don't build a screen for it ([`vitals-medications-appointments.md`](./vitals-medications-appointments.md)) |
+| `vitals_tracking` | the package `label` | **Retired (2026-11-22).** No longer sold: `is_active` is false, so the packages list leaves it out. Blood pressure and blood sugar logging is sold only through the Monitoring package (`/wellness-packages?service=monitor`, §2, "Deep links"). Anyone who bought it earlier keeps their access ([`vitals-medications-appointments.md`](./vitals-medications-appointments.md)) |
 
 The **Plans & Pricing** screen (§3) doesn't use these packages; it uses
 the separate custom-builder pricing.
@@ -288,6 +288,7 @@ the server **re-prices**:
   "currency": "KES",
   "checkout_url": null,
   "bank_details": null,
+  "paybill_details": null,
   "created_at": "2026-10-27T10:00:00Z",
   "manual_review_status": null,
   "can_submit_manual_proof": false
@@ -303,10 +304,11 @@ custom checkout, the donation, the payments list). Its fields:
 | Field | Meaning |
 |---|---|
 | `status` | `pending`, `success` or `failed` |
-| `method` | How it is being paid: `stk` (the M-Pesa prompt), `paybill` (a Paybill account reference; web and mobile never create these), `manual_mpesa` (paid by hand to the M-Pesa paybill, confirmed by staff, §2a), `manual_bank` (paid by hand to the bank account, confirmed by staff), `card` (card checkout, §2b) or `bank_transfer` (paid into one of our bank accounts quoting `account_reference`, confirmed by the bank, §2b). It changes to `manual_mpesa`/`manual_bank` when a confirmation message is sent for a payment that started as `stk` |
+| `method` | How it is being paid: `stk` (the M-Pesa prompt), `paybill` (paid from the M-Pesa menu to our Paybill with the payer's own account number, confirmed by Safaricom, "Paying by Paybill" below), `manual_mpesa` (paid by hand to the M-Pesa paybill, confirmed by staff, §2a), `manual_bank` (paid by hand to the bank account, confirmed by staff), `card` (card checkout, §2b) or `bank_transfer` (paid into one of our bank accounts quoting `account_reference`, confirmed by the bank, §2b). It changes to `manual_mpesa`/`manual_bank` when a confirmation message is sent for a payment that started as `stk` |
 | `currency` | Always `"KES"` today, cards included (the card's bank converts) |
 | `checkout_url` | Card only: the card gateway's page to send the payer to, while the payment is `pending`; otherwise `null` |
 | `bank_details` | Bank transfer only, otherwise `null`: `{bank, bank_name, account_name, account_number, branch, paybill_number, mpesa_account, reference}` — where to pay and the reference to quote (§2b) |
+| `paybill_details` | A Paybill payment still waiting for the money, otherwise `null`: `{paybill_number, account_number, amount}` — the business number, this payer's own account number, and the whole-shilling amount to pay ("Paying by Paybill" below) |
 | `phone_number` | The number the prompt went to; `""` for a manual reservation (§2a) |
 | `mpesa_receipt` | The M-Pesa receipt code once paid. For a payment approved by hand it's the transaction code taken from the pasted message, or `MANUAL-` plus 8 characters when a bank message had no code |
 | `manual_review_status` | `pending_review`, `approved` or `rejected` for the latest confirmation message sent for it (§2a), else `null` |
@@ -380,9 +382,71 @@ Every payment in the app starts from the same dialog:
     payment." / "Your PDF receipt will be available in Receipts once
     payment is confirmed." with a "Done" button.
 
-Web never shows the old Paybill tab, and mobile must not call
-`POST /api/payments/paybill-reference/`. Paying by hand goes through the
-manual payment fallback instead (§2a), when wellness-admin has it switched on.
+### Paying by Paybill
+
+Offer it only while `GET /api/payments/options/` returns
+`"mpesa_paybill_available": true` (§2b). It's the second way to pay under
+M-Pesa: the payer pays our Paybill from their M-Pesa menu with their own
+account number, and Safaricom's confirmation unlocks the purchase by itself.
+Nothing is pasted and nobody checks it by hand. It's offered on every
+payment screen, including the Plans & Pricing checkout (§3, `"method":
+"paybill"`) and the donation (below, `"method": "paybill"`); it isn't
+offered while manual payments are `manual_only` (§2a).
+
+Web (https://staging.mywellnesshealth.co.ke/assessments/stress → "Pay with
+M-Pesa") shows **"M-Pesa prompt | Paybill"** tabs under the dialog's
+description. "M-Pesa prompt" is selected first. Choosing "Paybill":
+
+`POST /api/payments/paybill-reference/` (auth), with the same `amount`,
+`service_type` and target fields as the STK push (`session_id`,
+`booking_id`, `package_id`, `age`), no `phone`:
+
+```json
+// Response, 200
+{
+  "id": "<payment uuid>",
+  "status": "pending",
+  "method": "paybill",
+  "amount": "100.00",
+  "account_reference": "MWH933443",
+  "paybill_details": { "paybill_number": "4321207", "account_number": "MWH933443", "amount": 100 },
+  "...": "the rest of the payment shape"
+}
+```
+
+- The price is the server's, as for the prompt; show `paybill_details.amount`,
+  not your own.
+- Asking again for the same purchase returns **the same payment and account
+  number**, so call it every time the tab opens.
+- Choosing the prompt (or card, or bank) afterwards replaces an unpaid
+  Paybill payment: the old one turns `failed` and its account number stops
+  working. If someone still pays it, staff are alerted to refund it or apply
+  it by hand. Always show the newest payment's details.
+- An unpaid Paybill payment never blocks the prompt. A pending prompt does
+  block Paybill: *"A payment request is already pending for this
+  assessment…"*.
+
+Show, as web does:
+- "Open M-Pesa on your phone, choose **Lipa na M-Pesa**, then **Pay Bill**,
+  and enter:"
+- Three copyable rows: "Business number" (`paybill_number`), "Account
+  number" (`account_number`), "Amount (KSh)" (`amount`).
+- A note: "Use this account number exactly; it's how we know the payment
+  is yours. Once you pay, we detect it automatically within moments.
+  There's nothing to send us."
+- An **"I've paid"** button. It closes the dialog and follows the payment
+  like a prompt (below), but the waiting screen is **"Waiting for your
+  Paybill payment"** ("Your access unlocks automatically as soon as
+  Safaricom confirms your payment. It usually takes a few seconds after you
+  pay. You can leave this page.") with the three rows and a "Close" button.
+  It has no 2-minute "Still waiting" switch and no paying-by-hand panel.
+
+Errors (400, `code` in the error envelope): `paybill_unavailable`
+("Paying by Paybill isn't available right now. Please use the M-Pesa
+prompt."), plus every refusal the STK push can give.
+
+Paying by hand (§2a) is separate: it goes to the account wellness-admin
+sets and waits for staff.
 
 ### What happens after the prompt
 
@@ -398,7 +462,8 @@ exists. This is why step 3 below waits for module-access.
 
 Follow one payment with `GET /api/payments/mine/<payment_id>/` (auth),
 using the `id` the STK push or checkout returned. It's the payment shape
-above plus `destination`, `access_ready` and `manual_review`:
+above plus `destination`, `access_ready`, `manual_review` and
+`can_pay_by_paybill`:
 
 ```json
 // GET /api/payments/mine/<payment_id>/
@@ -418,7 +483,8 @@ above plus `destination`, `access_ready` and `manual_review`:
   "can_submit_manual_proof": false,
   "destination": { "screen": "cancer_hub", "label": "Opening your cancer health checks…" },
   "access_ready": true,
-  "manual_review": null
+  "manual_review": null,
+  "can_pay_by_paybill": false
 }
 ```
 
@@ -430,6 +496,9 @@ above plus `destination`, `access_ready` and `manual_review`:
   `module-access`. It's `true` straight away when the purchase grants no
   category (checkup, second opinion, a donation).
 - `destination` is where to go next (table in step 4 below).
+- `can_pay_by_paybill` is `true` for a `failed` payment whose purchase can
+  be paid by Paybill instead ("Payment Not Completed" below) -- including a
+  Plans & Pricing package and a donation. Never work that out yourself.
 - Someone else's payment, or an unknown id, is a `404`.
 
 Web itself polls the first page of `GET /api/payments/mine/` and checks
@@ -469,13 +538,18 @@ flow:
        completed. You have not been charged for this attempt." and "If
        money has been deducted, do not pay again until your payment status
        is checked by support."
+     - When `can_pay_by_paybill` is `true`: "Pay with M-Pesa Paybill
+       instead", with the Paybill rows, note and "I've paid" button
+       ("Paying by Paybill" above). Get them with
+       `POST /api/payments/paybill-reference/` and the body
+       `{"payment_id": "<this failed payment's id>"}`. That's for the same
+       purchase at the same price, and asking again returns the same
+       payment. "I've paid" switches to following **the returned payment's
+       `id`**. A `payment_id` that can't be paid this way is a 400 with
+       `code` `paybill_not_supported` (or `not_found`).
      - While manual payments are on (§2a): "Pay manually instead" with the
-       manual payment panel for this same payment. While they're off: the
-       old static "Alternative payment details" card (M-Pesa Paybill,
-       Business number `522533`, Account number `8097136`, "Use the account
-       details only after confirming the intended business recipient. A
-       manual payment does not activate access until the payment is
-       verified by the My Wellness Health team."), display-only.
+       manual payment panel for this same payment.
+     - There's no fixed "Alternative payment details" card any more.
      - "Need help?": "Email support" (`mailto:info@mywellnesshealth.co.ke`,
        subject "Payment support request") and "Call 0706 349 849"
        (`tel:+254706349849`), plus "When contacting support, share your
@@ -543,8 +617,12 @@ that haven't expired are listed, each with its furthest-out expiry.
     `"Endometriosis Awareness Donation"`. It returns `201` with the
     payment shape (§2); refusals are `400` `{"detail", "code"}` like the
     STK push.
-  - **Donations can only be made with the M-Pesa prompt.** There is no
-    pay-by-hand path for them: while manual payments are `manual_only`
+  - **Paybill works for donations too**, as the dialog's "M-Pesa prompt |
+    Paybill" tabs (§2, "Paying by Paybill"): the same endpoint with
+    `{ "amount", "method": "paybill" }` and no `phone` returns `201` with
+    `paybill_details`. Asking again for the same amount returns the same
+    payment and account number.
+  - **There is no pay-by-hand path for donations:** while manual payments are `manual_only`
     (§2a) the donation is refused with `400`
     `code: "manual_payments_only"` ("M-Pesa prompts are unavailable right
     now…"). Show the message; don't offer the manual panel for a donation.
@@ -868,6 +946,7 @@ pre-selected:
   "methods": ["mpesa", "card", "bank"],
   "default_method": "mpesa",
   "card_unavailable_reason": null,
+  "mpesa_paybill_available": true,
   "bank_accounts": [
     {"id": "<uuid>", "bank": "equity", "bank_name": "Equity Bank", "account_name": "My Wellness Health Ltd",
      "account_number": "0123456789", "branch": "", "paybill_number": "247247"}
@@ -883,7 +962,9 @@ pre-selected:
   card instead, add an email address to your profile." under the choices.
 - `bank` is listed only while at least one of our bank accounts is
   connected; `bank_accounts` lists them (empty otherwise).
-- `mpesa` covers both the prompt and paying by hand (§2, §2a).
+- `mpesa` covers the prompt, paying by Paybill and paying by hand (§2,
+  §2a). `mpesa_paybill_available` says whether to offer the "Paybill" tab
+  ("Paying by Paybill" in §2).
 
 Web shows these as an **M-Pesa | Card | Bank** choice at the top of the
 payment dialog (https://staging.mywellnesshealth.co.ke/wellness-packages →
@@ -1039,7 +1120,11 @@ Send exactly the selection that was last quoted (for a bundle, e.g.
 `{ "phone": "…", "bundle": "all_in_one" }`). `phone` uses the same regex
 as §2. To pay by hand instead (§2a), send `"method": "manual"` and no
 `phone`. Card and bank work here too (§2b): `"method": "card"`, or
-`"method": "bank"` with `bank_account_id`, and no `phone`.
+`"method": "bank"` with `bank_account_id`, and no `phone`. So does Paybill
+(§2, "Paying by Paybill"): `"method": "paybill"` and no `phone` returns the
+payment with `paybill_details`. Sending the same selection again returns the
+same payment and account number; a different selection replaces the unpaid
+one.
 
 Returns `201` with the same payment shape as §2's STK push,
 and the same payment-outcome flow afterward (§2, "Paying for access").
