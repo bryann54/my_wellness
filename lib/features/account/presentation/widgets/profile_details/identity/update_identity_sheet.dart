@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -19,7 +20,10 @@ class UpdateIdentitySheet extends StatefulWidget {
     );
     if (updated == true && context.mounted) {
       context.read<AccountBloc>().add(const FetchProfileEvent(raw: true));
-      AppSnackbar.success(context, 'Identity updated');
+      AppSnackbar.success(
+        context,
+        AppLocalizations.t(context, 'identityUpdate.updated'),
+      );
     }
   }
 
@@ -136,7 +140,7 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
         options: ApiClient.protected,
       );
       if (result['verification_id'] is! String) {
-        throw ServerException('Could not verify this ID');
+        throw ServerException();
       }
       if (mounted) setState(() => _verified = result);
     } catch (error) {
@@ -145,8 +149,8 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
         _error = accountActionError(
           error,
           verified == null
-              ? 'Could not verify this ID'
-              : 'Could not update your identity',
+              ? AppLocalizations.t(context, 'identityUpdate.verifyError')
+              : AppLocalizations.t(context, 'identityUpdate.updateError'),
         );
         _canRequestManual =
             error is ValidationException &&
@@ -186,39 +190,72 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
-        title: const Text('Update your identity'),
+        title: Text(AppLocalizations.t(context, 'identityUpdate.title')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (verified != null) ...[
-                const Text('ID verified'),
+                Text(AppLocalizations.t(context, 'identityUpdate.verified')),
                 Text(
-                  "Name: ${verified['first_name'] ?? ''} ${verified['last_name'] ?? ''}",
+                  AppLocalizations.t(context, 'identityUpdate.verifiedName', {
+                    'name': [
+                      verified['first_name'],
+                      verified['last_name'],
+                    ].whereType<String>().join(' '),
+                  }),
                 ),
-                Text("Gender: ${verified['gender'] ?? ''}"),
-                Text("Date of birth: ${verified['date_of_birth'] ?? ''}"),
+                Text(
+                  AppLocalizations.t(context, 'identityUpdate.verifiedGender', {
+                    'gender': verified['gender']?.toString() ?? '',
+                  }),
+                ),
+                Text(
+                  AppLocalizations.t(
+                    context,
+                    'identityUpdate.verifiedBirthDate',
+                    {'date': verified['date_of_birth']?.toString() ?? ''},
+                  ),
+                ),
               ] else ...[
-                const Text(
-                  "We'll verify your name, gender, and date of birth against your ID again.",
-                ),
+                Text(AppLocalizations.t(context, 'identityUpdate.intro')),
                 DropdownButtonFormField<String>(
                   initialValue: _type,
-                  decoration: const InputDecoration(labelText: 'ID type'),
-                  items: [
-                    const DropdownMenuItem(
-                      value: 'national_id',
-                      child: Text('National ID'),
+                  decoration: InputDecoration(
+                    labelText: AppLocalizations.t(
+                      context,
+                      'identityUpdate.type',
                     ),
-                    const DropdownMenuItem(
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'national_id',
+                      child: Text(
+                        AppLocalizations.t(
+                          context,
+                          'identityUpdate.nationalId',
+                        ),
+                      ),
+                    ),
+                    DropdownMenuItem(
                       value: 'maisha_card',
-                      child: Text('Maisha Card'),
+                      child: Text(
+                        AppLocalizations.t(
+                          context,
+                          'identityUpdate.maishaCard',
+                        ),
+                      ),
                     ),
                     if (international)
-                      const DropdownMenuItem(
+                      DropdownMenuItem(
                         value: 'passport',
-                        child: Text('Passport'),
+                        child: Text(
+                          AppLocalizations.t(
+                            context,
+                            'identityUpdate.passport',
+                          ),
+                        ),
                       ),
                   ],
                   onChanged: _busy
@@ -231,9 +268,18 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
                 _field(
                   _id,
                   switch (_type) {
-                    'passport' => 'Passport number',
-                    'maisha_card' => 'Maisha Number',
-                    _ => 'National ID number',
+                    'passport' => AppLocalizations.t(
+                      context,
+                      'identityUpdate.passportNumber',
+                    ),
+                    'maisha_card' => AppLocalizations.t(
+                      context,
+                      'identityUpdate.maishaNumber',
+                    ),
+                    _ => AppLocalizations.t(
+                      context,
+                      'identityUpdate.nationalIdNumber',
+                    ),
                   },
                   keyboard: _passport
                       ? TextInputType.text
@@ -245,7 +291,12 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
                     future: _countries,
                     builder: (context, snapshot) => DropdownMenu<String>(
                       expandedInsets: EdgeInsets.zero,
-                      label: const Text('Country that issued your passport'),
+                      label: Text(
+                        AppLocalizations.t(
+                          context,
+                          'identityUpdate.passportCountry',
+                        ),
+                      ),
                       enableFilter: true,
                       requestFocusOnTap: true,
                       enabled: !_busy && snapshot.hasData,
@@ -262,15 +313,39 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
                     ),
                   ),
                 if (_manual) ...[
-                  _field(_first, 'First name'),
-                  _field(_last, 'Surname'),
-                  _field(_other, 'Other name (optional)'),
+                  _field(
+                    _first,
+                    AppLocalizations.t(context, 'identityUpdate.firstName'),
+                  ),
+                  _field(
+                    _last,
+                    AppLocalizations.t(context, 'identityUpdate.surname'),
+                  ),
+                  _field(
+                    _other,
+                    AppLocalizations.t(context, 'identityUpdate.otherName'),
+                  ),
                   DropdownButtonFormField<String>(
                     initialValue: _gender,
-                    decoration: const InputDecoration(labelText: 'Gender'),
-                    items: const [
-                      DropdownMenuItem(value: 'female', child: Text('Female')),
-                      DropdownMenuItem(value: 'male', child: Text('Male')),
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.t(
+                        context,
+                        'identityUpdate.gender',
+                      ),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'female',
+                        child: Text(
+                          AppLocalizations.t(context, 'identityUpdate.female'),
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 'male',
+                        child: Text(
+                          AppLocalizations.t(context, 'identityUpdate.male'),
+                        ),
+                      ),
                     ],
                     onChanged: _busy
                         ? null
@@ -280,8 +355,13 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
                     onPressed: _busy ? null : _pickBirthDate,
                     child: Text(
                       _birth == null
-                          ? 'Date of birth'
-                          : DateFormat.yMMMd().format(_birth!),
+                          ? AppLocalizations.t(
+                              context,
+                              'identityUpdate.dateOfBirth',
+                            )
+                          : DateFormat.yMMMd(
+                              Localizations.localeOf(context).languageCode,
+                            ).format(_birth!),
                     ),
                   ),
                 ],
@@ -290,7 +370,9 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
               if (_canRequestManual && !_manual && verified == null)
                 TextButton(
                   onPressed: () => setState(() => _manualRequested = true),
-                  child: const Text('Enter my details myself'),
+                  child: Text(
+                    AppLocalizations.t(context, 'identityUpdate.selfEnter'),
+                  ),
                 ),
             ],
           ),
@@ -315,18 +397,25 @@ class _UpdateIdentitySheetState extends State<UpdateIdentitySheet> {
                       });
                     }
                   },
-            child: Text(verified == null ? 'Cancel' : 'Use a different ID'),
+            child: Text(
+              verified == null
+                  ? AppLocalizations.t(context, 'identityUpdate.cancel')
+                  : AppLocalizations.t(context, 'identityUpdate.differentId'),
+            ),
           ),
           FilledButton(
             onPressed: _busy || (verified == null && !_valid) ? null : _submit,
             child: Text(
               verified == null
                   ? _busy
-                        ? 'Verifying…'
-                        : 'Verify ID'
+                        ? AppLocalizations.t(
+                            context,
+                            'identityUpdate.verifying',
+                          )
+                        : AppLocalizations.t(context, 'identityUpdate.verify')
                   : _busy
-                  ? 'Applying…'
-                  : 'Apply',
+                  ? AppLocalizations.t(context, 'identityUpdate.applying')
+                  : AppLocalizations.t(context, 'identityUpdate.apply'),
             ),
           ),
         ],

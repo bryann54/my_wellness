@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:my_wellness/common/res/app_spacing.dart';
@@ -164,7 +165,7 @@ class _EditableDetailsSectionState extends State<EditableDetailsSection> {
         const SizedBox(height: AppSpacing.md),
         ProfileSectionCard(
           icon: Icons.location_on_outlined,
-          title: 'Where you live',
+          title: AppLocalizations.t(context, 'profileForm.location'),
           children: [
             FutureBuilder<List<dynamic>>(
               future: _countries,
@@ -173,7 +174,9 @@ class _EditableDetailsSectionState extends State<EditableDetailsSection> {
                   return TextButton(
                     onPressed: () =>
                         setState(() => _countries = _loadCountries()),
-                    child: const Text('Could not load countries. Try again.'),
+                    child: Text(
+                      AppLocalizations.t(context, 'profileForm.countriesError'),
+                    ),
                   );
                 }
                 if (!snapshot.hasData) return const LinearProgressIndicator();
@@ -186,7 +189,9 @@ class _EditableDetailsSectionState extends State<EditableDetailsSection> {
                       ),
                 ];
                 return DropdownMenu<String>(
-                  label: const Text('Country'),
+                  label: Text(
+                    AppLocalizations.t(context, 'profileForm.country'),
+                  ),
                   menuHeight: 320,
                   expandedInsets: EdgeInsets.zero,
                   enableFilter: true,
@@ -235,7 +240,7 @@ class _EditableDetailsSectionState extends State<EditableDetailsSection> {
         const SizedBox(height: AppSpacing.md),
         ProfileSectionCard(
           icon: Icons.work_outline_rounded,
-          title: 'Occupation & daily role',
+          title: AppLocalizations.t(context, 'profileForm.occupationSection'),
           children: [
             ProfileOccupationFields(
               profile: widget.profile,
@@ -246,12 +251,12 @@ class _EditableDetailsSectionState extends State<EditableDetailsSection> {
         const SizedBox(height: AppSpacing.md),
         ProfileSectionCard(
           icon: Icons.badge_outlined,
-          title: 'Membership & SHA coverage',
+          title: AppLocalizations.t(context, 'profileForm.membership'),
           children: [
             ProfileReadOnlyRow(
-              label: 'Member code',
+              label: AppLocalizations.t(context, 'profileForm.memberCode'),
               value: widget.profile.memberCode.isEmpty
-                  ? 'Assigned by My Wellness Health'
+                  ? AppLocalizations.t(context, 'profileForm.memberCodeInfo')
                   : widget.profile.memberCode,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -264,14 +269,14 @@ class _EditableDetailsSectionState extends State<EditableDetailsSection> {
           color: AppColors.primaryColor,
           borderRadius: 12,
           label: isSaving
-              ? 'Saving…'
+              ? AppLocalizations.t(context, 'profileForm.saving')
               : AppLocalizations.getString(context, 'profile.saveChanges'),
         ),
         if (state.settingsStatus == AccountStatus.updated)
-          const Text('Changes saved.'),
-        if (state.settingsError case final error?)
+          Text(AppLocalizations.t(context, 'profileForm.saved')),
+        if (state.settingsFailure case final error?)
           Text(
-            error,
+            localizedFailure(context, error),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
       ],

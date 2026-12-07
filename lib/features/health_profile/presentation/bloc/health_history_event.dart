@@ -15,7 +15,3 @@ class LoadHealthHistoryEvent extends HealthHistoryEvent {
   @override
   List<Object?> get props => [silent];
 }
-
-class ClearHealthHistoryEvent extends HealthHistoryEvent {
-  const ClearHealthHistoryEvent();
-}

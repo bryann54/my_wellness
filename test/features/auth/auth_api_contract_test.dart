@@ -16,6 +16,128 @@ import 'package:my_wellness/features/auth/domain/entities/signup_pending_entity.
 
 void main() {
   test(
+    'concurrent expired reads share one refresh and each retry once',
+    () async {
+      final storage = _RotationStorage();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final initialReads = Completer<void>();
+      var expired = 0;
+      var refreshes = 0;
+      var retried = 0;
+      server.listen((request) async {
+        final authorization = request.headers.value(
+          HttpHeaders.authorizationHeader,
+        );
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == ApiEndpoints.authTokenRefresh) {
+          refreshes++;
+          await initialReads.future;
+          request.response.write(
+            '{"access":"new-access","refresh":"new-refresh"}',
+          );
+        } else if (authorization == 'Bearer new-access') {
+          retried++;
+          request.response.write('{}');
+        } else {
+          expired++;
+          if (expired == 2) initialReads.complete();
+          request.response.statusCode = 401;
+          request.response.write('{}');
+        }
+        await request.response.close();
+      });
+
+      final client = ApiClient(
+        'http://127.0.0.1:${server.port}',
+        AuthInterceptor(storage),
+      );
+      await Future.wait([
+        client.get<Map<String, dynamic>>(url: '/api/test-resource/first/'),
+        client.get<Map<String, dynamic>>(url: '/api/test-resource/second/'),
+      ]);
+      expect((expired, refreshes, retried), (2, 1, 2));
+      expect(storage.refresh, 'new-refresh');
+    },
+  );
+
+  for (final scenario in ['read', 'write', 'invalid', 'transient', 'public']) {
+    test('shared auth client handles a $scenario 401 safely', () async {
+      final storage = _RotationStorage();
+      final interceptor = AuthInterceptor(storage);
+      final invalidated = <bool>[];
+      final subscription = interceptor.sessionInvalidated.listen(
+        (_) => invalidated.add(true),
+      );
+      addTearDown(subscription.cancel);
+      final requests = <(String, String, String?)>[];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        final auth = request.headers.value(HttpHeaders.authorizationHeader);
+        requests.add((request.method, request.uri.path, auth));
+        final data = await utf8.decoder.bind(request).join();
+        final refresh = request.uri.path == ApiEndpoints.authTokenRefresh;
+        request.response.headers.contentType = ContentType.json;
+        if (refresh) {
+          expect(auth, isNull);
+          expect(jsonDecode(data), {'refresh': 'old-refresh'});
+          if (scenario == 'invalid' || scenario == 'transient') {
+            request.response.statusCode = scenario == 'invalid' ? 400 : 429;
+            request.response.write('{}');
+          } else {
+            request.response.write(
+              '{"access":"new-access","refresh":"new-refresh"}',
+            );
+          }
+        } else if (auth == 'Bearer new-access') {
+          request.response.write('{"ok":true}');
+        } else {
+          request.response.statusCode = 401;
+          request.response.write('{}');
+        }
+        await request.response.close();
+      });
+      final client = ApiClient('http://127.0.0.1:${server.port}', interceptor);
+      const path = '/api/test-resource/';
+      final call = switch (scenario) {
+        'write' => client.post<Map<String, dynamic>>(
+          url: path,
+          options: ApiClient.protected,
+        ),
+        'public' => client.get<Map<String, dynamic>>(
+          url: path,
+          options: ApiClient.open,
+        ),
+        _ => client.get<Map<String, dynamic>>(
+          url: path,
+          options: ApiClient.protected,
+        ),
+      };
+      if (scenario == 'read') {
+        expect(await call, {'ok': true});
+      } else {
+        await expectLater(call, throwsA(isA<UnauthorizedException>()));
+      }
+      expect(requests, [
+        (
+          scenario == 'write' ? 'POST' : 'GET',
+          path,
+          scenario == 'public' ? null : 'Bearer old-access',
+        ),
+        if (scenario != 'public') ('POST', ApiEndpoints.authTokenRefresh, null),
+        if (scenario == 'read') ('GET', path, 'Bearer new-access'),
+      ]);
+      expect(storage.refresh, switch (scenario) {
+        'invalid' => null,
+        'read' || 'write' => 'new-refresh',
+        _ => 'old-refresh',
+      });
+      expect(invalidated, scenario == 'invalid' ? [true] : isEmpty);
+    });
+  }
+
+  test(
     'auth interceptor attaches a bearer token only on protected requests',
     () async {
       for (final protected in [true, false]) {
@@ -38,6 +160,30 @@ void main() {
   );
 
   group('account API contract', () {
+    test('validation metadata stays separate from displayable text', () async {
+      final fixture = await _ServerFixture.start(
+        statusCode: 400,
+        response: const {
+          'error': {
+            'detail': {'code': 'identity_not_found', 'phone': '254700000000'},
+          },
+        },
+      );
+      addTearDown(fixture.close);
+      await expectLater(
+        fixture.client.get<dynamic>(url: '/api/test-resource/'),
+        throwsA(
+          isA<ValidationException>()
+              .having((error) => error.code, 'code', 'identity_not_found')
+              .having(
+                (error) => error.responseMessage,
+                'displayable text',
+                isNull,
+              ),
+        ),
+      );
+    });
+
     test('requests raw only for account settings', () async {
       for (final raw in [false, true]) {
         final fixture = await _ServerFixture.start(response: const {});
@@ -69,8 +215,8 @@ void main() {
           ).changePassword('old-password', 'new-password'),
           throwsA(
             isA<ValidationException>().having(
-              (error) => error.message,
-              'message',
+              (error) => error.responseMessage,
+              'API message',
               'Your current password is not correct.',
             ),
           ),
@@ -253,7 +399,7 @@ class _ServerFixture {
 
     final baseUrl = 'http://${server.address.host}:${server.port}';
     final local = _FakeAuthLocalDataSource(accessToken: accessToken);
-    final client = ApiClient(baseUrl, AuthInterceptor(local, baseUrl));
+    final client = ApiClient(baseUrl, AuthInterceptor(local));
     return _ServerFixture._(
       server: server,
       client: client,
@@ -300,4 +446,30 @@ class _FakeAuthLocalDataSource implements AuthLocalDataSource {
 
   @override
   Future<void> saveUser(UserModel user) async {}
+}
+
+class _RotationStorage extends _FakeAuthLocalDataSource {
+  String? access = 'old-access';
+  String? refresh = 'old-refresh';
+
+  @override
+  Future<String?> getAccessToken() async => access;
+
+  @override
+  Future<String?> getRefreshToken() async => refresh;
+
+  @override
+  Future<void> saveTokens({
+    required String access,
+    required String refresh,
+  }) async {
+    this.access = access;
+    this.refresh = refresh;
+  }
+
+  @override
+  Future<void> clearAuthData() async {
+    access = null;
+    refresh = null;
+  }
 }

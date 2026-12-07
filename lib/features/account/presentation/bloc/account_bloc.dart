@@ -3,7 +3,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:my_wellness/common/helpers/base_usecase.dart';
-import 'package:my_wellness/common/utils/functions.dart';
+import 'package:my_wellness/core/errors/failures.dart';
 import 'package:my_wellness/features/account/domain/entities/health_profile.dart';
 import 'package:my_wellness/features/account/domain/usecases/cancel_account_deletion_usecase.dart';
 import 'package:my_wellness/features/account/domain/usecases/change_language_usecase.dart';
@@ -79,7 +79,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
       raw
           ? state.copyWith(
               settingsStatus: AccountStatus.loading,
-              clearSettingsError: true,
+              clearSettingsFailure: true,
             )
           : state.copyWith(
               status: AccountStatus.loading,
@@ -100,11 +100,11 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
           raw
               ? state.copyWith(
                   settingsStatus: AccountStatus.error,
-                  settingsError: mapFailure(failure),
+                  settingsFailure: failure,
                 )
               : state.copyWith(
                   status: AccountStatus.error,
-                  errorMessage: mapFailure(failure),
+                  errorFailure: failure,
                 ),
         ),
         (profile) => emit(
@@ -136,7 +136,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
       fromSettings
           ? state.copyWith(
               settingsStatus: AccountStatus.updating,
-              clearSettingsError: true,
+              clearSettingsFailure: true,
             )
           : state.copyWith(status: AccountStatus.updating, clearError: true),
     );
@@ -147,12 +147,9 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
         fromSettings
             ? state.copyWith(
                 settingsStatus: AccountStatus.error,
-                settingsError: mapFailure(f),
+                settingsFailure: f,
               )
-            : state.copyWith(
-                status: AccountStatus.error,
-                errorMessage: mapFailure(f),
-              ),
+            : state.copyWith(status: AccountStatus.error, errorFailure: f),
       ),
       (profile) {
         _profileRevision++;
@@ -171,8 +168,8 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
               profile: profile,
               settingsStatus: AccountStatus.loaded,
               settingsProfile: profile,
-              clearSettingsError: true,
-              successMessage: 'Account details updated',
+              clearSettingsFailure: true,
+              successMessageKey: 'profile.detailsUpdated',
             ),
           );
         }
@@ -187,16 +184,11 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     emit(state.copyWith(status: AccountStatus.deleting, clearError: true));
     final result = await _deleteAccount(event.password);
     result.fold(
-      (f) => emit(
-        state.copyWith(
-          status: AccountStatus.error,
-          errorMessage: mapFailure(f),
-        ),
-      ),
+      (f) => emit(state.copyWith(status: AccountStatus.error, errorFailure: f)),
       (_) => emit(
         state.copyWith(
           status: AccountStatus.loaded,
-          successMessage: 'Account deletion scheduled',
+          successMessageKey: 'accountActions.deleteScheduled',
         ),
       ),
     );
@@ -209,16 +201,11 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     emit(state.copyWith(status: AccountStatus.cancelling, clearError: true));
     final result = await _cancelDeletion(NoParams());
     result.fold(
-      (f) => emit(
-        state.copyWith(
-          status: AccountStatus.error,
-          errorMessage: mapFailure(f),
-        ),
-      ),
+      (f) => emit(state.copyWith(status: AccountStatus.error, errorFailure: f)),
       (_) => emit(
         state.copyWith(
           status: AccountStatus.loaded,
-          successMessage: 'Deletion cancelled',
+          successMessageKey: 'accountActions.deleteCancelled',
         ),
       ),
     );
@@ -231,16 +218,11 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     emit(state.copyWith(status: AccountStatus.exporting, clearError: true));
     final result = await _exportData(NoParams());
     result.fold(
-      (f) => emit(
-        state.copyWith(
-          status: AccountStatus.error,
-          errorMessage: mapFailure(f),
-        ),
-      ),
+      (f) => emit(state.copyWith(status: AccountStatus.error, errorFailure: f)),
       (_) => emit(
         state.copyWith(
           status: AccountStatus.loaded,
-          successMessage: 'Export requested — check your email',
+          successMessageKey: 'accountFeedback.exportRequested',
         ),
       ),
     );
@@ -252,12 +234,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   ) async {
     final result = await _changeLanguage(event.langCode);
     result.fold(
-      (f) => emit(
-        state.copyWith(
-          status: AccountStatus.error,
-          errorMessage: mapFailure(f),
-        ),
-      ),
+      (f) => emit(state.copyWith(status: AccountStatus.error, errorFailure: f)),
       (_) => emit(state.copyWith(currentLang: event.langCode)),
     );
   }

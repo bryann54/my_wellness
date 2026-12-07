@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
 import 'package:my_wellness/core/api_client/client/api_client.dart';
@@ -56,9 +57,8 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
       context: context,
       barrierDismissible: false,
       builder: (_) => AccountInputDialog(
-        title: 'Enter the 6-digit code to confirm',
-        description:
-            "Scan this with your authenticator app. Can't scan it? Enter this code:",
+        title: AppLocalizations.t(context, 'twoStep.confirmTitle'),
+        description: AppLocalizations.t(context, 'twoStep.scan'),
         extra: Column(
           children: [
             Center(
@@ -70,9 +70,9 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
             SelectableText(enrollment['secret'] as String),
           ],
         ),
-        fields: const ['Authenticator code'],
-        actionLabel: 'Confirm & turn on',
-        busyLabel: 'Confirming…',
+        fields: [AppLocalizations.t(context, 'twoStep.code')],
+        actionLabel: AppLocalizations.t(context, 'twoStep.confirmOn'),
+        busyLabel: AppLocalizations.t(context, 'twoStep.confirming'),
         codeOnly: true,
         enabled: (values) => values.single.length == 6,
         submit: (values) async {
@@ -87,9 +87,12 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
     );
     if (!mounted || confirmed != true) return;
     setState(() => _status = Future.value(true));
-    AppSnackbar.success(context, 'Two-step verification is on');
+    AppSnackbar.success(
+      context,
+      AppLocalizations.t(context, 'twoStep.enabled'),
+    );
     await _showBackupCodes(codes);
-  }, 'Could not start two-step verification.');
+  }, AppLocalizations.t(context, 'twoStep.enableError'));
 
   Future<void> _manage({required bool regenerate}) => _run(() async {
     List<String> codes = [];
@@ -98,14 +101,15 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
       barrierDismissible: false,
       builder: (_) => AccountInputDialog(
         title: regenerate
-            ? 'Regenerate backup codes'
-            : 'Turn two-step verification off',
+            ? AppLocalizations.t(context, 'twoStep.regenerate')
+            : AppLocalizations.t(context, 'twoStep.turnOff'),
         description: regenerate
-            ? 'Enter your password to regenerate backup codes.'
-            : 'Enter your password to turn two-step verification off.',
-        fields: const ['Current password'],
-        actionLabel: 'Confirm',
-        busyLabel: 'Confirming…',
+            ? AppLocalizations.t(context, 'twoStep.passwordRegenerate')
+            : AppLocalizations.t(context, 'twoStep.passwordTurnOff'),
+        fields: [AppLocalizations.t(context, 'twoStep.currentPassword')],
+        obscuredFields: const {0},
+        actionLabel: AppLocalizations.t(context, 'twoStep.confirm'),
+        busyLabel: AppLocalizations.t(context, 'twoStep.confirming'),
         enabled: (values) => values.single.isNotEmpty,
         submit: (values) async {
           final response = await _client.post<Map<String, dynamic>>(
@@ -123,13 +127,19 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
     );
     if (!mounted || changed != true) return;
     if (regenerate) {
-      AppSnackbar.success(context, 'New backup codes generated');
+      AppSnackbar.success(
+        context,
+        AppLocalizations.t(context, 'twoStep.newCodes'),
+      );
       await _showBackupCodes(codes);
     } else {
       setState(() => _status = Future.value(false));
-      AppSnackbar.success(context, 'Two-step verification is off');
+      AppSnackbar.success(
+        context,
+        AppLocalizations.t(context, 'twoStep.disabled'),
+      );
     }
-  }, 'Could not update two-step verification.');
+  }, AppLocalizations.t(context, 'twoStep.updateError'));
 
   Future<void> _showBackupCodes(List<String> codes) => showDialog<void>(
     context: context,
@@ -137,14 +147,12 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
     builder: (dialogContext) => PopScope(
       canPop: false,
       child: AlertDialog(
-        title: const Text('Save these backup codes somewhere safe.'),
+        title: Text(AppLocalizations.t(context, 'twoStep.saveCodes')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                "Each can be used once if you lose your authenticator app. They won't be shown again.",
-              ),
+              Text(AppLocalizations.t(context, 'twoStep.saveCodesInfo')),
               const SizedBox(height: 12),
               SelectableText(codes.join('\n')),
             ],
@@ -153,7 +161,7 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text("I've saved these codes"),
+            child: Text(AppLocalizations.t(context, 'twoStep.savedCodes')),
           ),
         ],
       ),
@@ -169,18 +177,14 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
         if (snapshot.hasError)
           TextButton(
             onPressed: () => setState(() => _status = _load()),
-            child: const Text(
-              'Could not load two-step verification. Try again.',
-            ),
+            child: Text(AppLocalizations.t(context, 'twoStep.loadError')),
           )
         else if (!snapshot.hasData)
           const LinearProgressIndicator()
         else ...[
           SwitchListTile(
-            title: const Text('Enable additional sign-in protection'),
-            subtitle: const Text(
-              'Adds a 6-digit code from an authenticator app to your sign-in, on top of your password.',
-            ),
+            title: Text(AppLocalizations.t(context, 'twoStep.enable')),
+            subtitle: Text(AppLocalizations.t(context, 'twoStep.enableInfo')),
             value: snapshot.data!,
             onChanged: _busy
                 ? null
@@ -189,7 +193,7 @@ class _TwoStepVerificationState extends State<TwoStepVerification> {
           if (snapshot.data!)
             TextButton(
               onPressed: _busy ? null : () => _manage(regenerate: true),
-              child: const Text('Regenerate backup codes'),
+              child: Text(AppLocalizations.t(context, 'twoStep.regenerate')),
             ),
         ],
       ],

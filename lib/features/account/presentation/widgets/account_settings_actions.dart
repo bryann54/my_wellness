@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,11 +17,12 @@ import 'package:my_wellness/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_event.dart';
 
 String accountActionError(Object error, String fallback) => switch (error) {
-  ValidationException(:final message) => message,
-  ServerException(:final message) => message ?? fallback,
-  NetworkException(:final message) => message ?? fallback,
+  ValidationException(:final responseMessage) => responseMessage ?? fallback,
+  ServerException(:final responseMessage) => responseMessage ?? fallback,
   _ => fallback,
 };
+
+enum AccountActionSection { security, privacy, danger }
 
 class AccountSettingsActions extends StatefulWidget {
   const AccountSettingsActions({
@@ -29,7 +31,7 @@ class AccountSettingsActions extends StatefulWidget {
     required this.onReviewSessions,
   });
 
-  final String section;
+  final AccountActionSection section;
   final VoidCallback onReviewSessions;
 
   @override
@@ -74,44 +76,75 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: switch (widget.section) {
-      'Security' => _security(),
-      'Privacy & your data' => _privacy(),
-      _ => _danger(),
+      AccountActionSection.security => _security(),
+      AccountActionSection.privacy => _privacy(),
+      AccountActionSection.danger => _danger(),
     },
   );
 
   List<Widget> _security() => [
     ProfileSectionCard(
       icon: Icons.lock_outline_rounded,
-      title: 'Password & sign-in',
-      subtitle: 'Changing your password signs you out on every device.',
+      title: AppLocalizations.t(context, 'accountActions.passwordHeading'),
+      subtitle: AppLocalizations.t(context, 'accountActions.passwordInfo'),
       children: [
         OutlinedButton(
           onPressed: _busy
               ? null
               : () async {
                   final signOut = _signOutAfterSuccess(
-                    'Password updated. Please sign in with your new password.',
+                    AppLocalizations.t(
+                      context,
+                      'accountActions.passwordUpdated',
+                    ),
                   );
                   final changed = await showDialog<bool>(
                     context: context,
                     barrierDismissible: false,
                     builder: (_) => AccountInputDialog(
-                      title: 'Change password',
-                      description: 'Use at least 6 characters.',
-                      fields: const [
-                        'Current password',
-                        'New password',
-                        'Confirm password',
+                      title: AppLocalizations.t(
+                        context,
+                        'accountActions.passwordChange',
+                      ),
+                      obscuredFields: const {0, 1, 2},
+                      description: AppLocalizations.t(
+                        context,
+                        'accountActions.passwordRule',
+                      ),
+                      fields: [
+                        AppLocalizations.t(
+                          context,
+                          'accountActions.passwordCurrent',
+                        ),
+                        AppLocalizations.t(
+                          context,
+                          'accountActions.passwordNew',
+                        ),
+                        AppLocalizations.t(
+                          context,
+                          'accountActions.passwordConfirm',
+                        ),
                       ],
-                      actionLabel: 'Update password',
-                      busyLabel: 'Updating…',
+                      actionLabel: AppLocalizations.t(
+                        context,
+                        'accountActions.passwordUpdate',
+                      ),
+                      busyLabel: AppLocalizations.t(
+                        context,
+                        'accountActions.updating',
+                      ),
                       enabled: (values) =>
                           values[1].isNotEmpty && values[2].isNotEmpty,
                       validate: (values) => values[1].length < 6
-                          ? 'Password must be at least 6 characters.'
+                          ? AppLocalizations.t(
+                              context,
+                              'accountActions.passwordTooShort',
+                            )
                           : values[1] != values[2]
-                          ? 'Passwords do not match.'
+                          ? AppLocalizations.t(
+                              context,
+                              'accountActions.passwordMismatch',
+                            )
                           : null,
                       submit: (values) =>
                           _remote.changePassword(values[0], values[1]),
@@ -121,25 +154,29 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
                     signOut();
                   }
                 },
-          child: const Text('Change password'),
+          child: Text(
+            AppLocalizations.t(context, 'accountActions.passwordChange'),
+          ),
         ),
       ],
     ),
     const SizedBox(height: AppSpacing.md),
-    const ProfileSectionCard(
+    ProfileSectionCard(
       icon: Icons.verified_user_outlined,
-      title: 'Two-step verification',
-      children: [TwoStepVerification()],
+      title: AppLocalizations.t(context, 'accountActions.twoStep'),
+      children: const [TwoStepVerification()],
     ),
     const SizedBox(height: AppSpacing.md),
     ProfileSectionCard(
       icon: Icons.devices_outlined,
-      title: 'Devices & sessions',
-      subtitle: 'Current session · Signed in now.',
+      title: AppLocalizations.t(context, 'accountActions.devices'),
+      subtitle: AppLocalizations.t(context, 'accountActions.currentSession'),
       children: [
         OutlinedButton(
           onPressed: widget.onReviewSessions,
-          child: const Text('Review sessions'),
+          child: Text(
+            AppLocalizations.t(context, 'accountActions.reviewSessions'),
+          ),
         ),
       ],
     ),
@@ -148,7 +185,7 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
   List<Widget> _privacy() => [
     ProfileSectionCard(
       icon: Icons.shield_outlined,
-      title: 'Health information sharing',
+      title: AppLocalizations.t(context, 'accountActions.sharing'),
       children: [
         BlocBuilder<AccountBloc, AccountState>(
           buildWhen: (previous, current) =>
@@ -162,8 +199,11 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
                       onPressed: () => context.read<AccountBloc>().add(
                         const FetchProfileEvent(raw: true),
                       ),
-                      child: const Text(
-                        'Could not load privacy settings. Try again.',
+                      child: Text(
+                        AppLocalizations.t(
+                          context,
+                          'accountActions.privacyLoadError',
+                        ),
                       ),
                     )
                   : const LinearProgressIndicator();
@@ -171,9 +211,11 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
             return Column(
               children: [
                 SwitchListTile(
-                  title: const Text('Share my health data with SHA'),
-                  subtitle: const Text(
-                    'Your logged readings, medications and appointments are shared with Kenya’s Social Health Authority (SHA) to support your care there. On by default; you can turn it off at any time.',
+                  title: Text(
+                    AppLocalizations.t(context, 'accountActions.shaSharing'),
+                  ),
+                  subtitle: Text(
+                    AppLocalizations.t(context, 'accountActions.shaInfo'),
                   ),
                   value: _savedPrivacy[_sha] ?? profile.shaDataSharingConsent,
                   onChanged: _savingPrivacy.contains(_sha)
@@ -182,16 +224,22 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
                           _sha,
                           enabled,
                           enabled
-                              ? 'Sharing with SHA is on'
-                              : 'Sharing with SHA is off',
+                              ? AppLocalizations.t(
+                                  context,
+                                  'accountActions.shaOn',
+                                )
+                              : AppLocalizations.t(
+                                  context,
+                                  'accountActions.shaOff',
+                                ),
                         ),
                 ),
                 SwitchListTile(
-                  title: const Text(
-                    'Exclude my activity from aggregate reporting',
+                  title: Text(
+                    AppLocalizations.t(context, 'accountActions.aggregate'),
                   ),
-                  subtitle: const Text(
-                    'When on, none of your activity counts towards the anonymous totals on internal reporting dashboards. This never affects your own care or account.',
+                  subtitle: Text(
+                    AppLocalizations.t(context, 'accountActions.aggregateInfo'),
                   ),
                   value: _savedPrivacy[_analytics] ?? profile.analyticsOptOut,
                   onChanged: _savingPrivacy.contains(_analytics)
@@ -200,8 +248,14 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
                           _analytics,
                           enabled,
                           enabled
-                              ? 'Excluded from aggregate reporting'
-                              : 'Included in aggregate reporting again',
+                              ? AppLocalizations.t(
+                                  context,
+                                  'accountActions.aggregateOn',
+                                )
+                              : AppLocalizations.t(
+                                  context,
+                                  'accountActions.aggregateOff',
+                                ),
                         ),
                 ),
               ],
@@ -213,8 +267,8 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
     const SizedBox(height: AppSpacing.md),
     ProfileSectionCard(
       icon: Icons.download_outlined,
-      title: 'Download your data',
-      subtitle: 'Keep your export private. It contains personal information.',
+      title: AppLocalizations.t(context, 'accountActions.downloadData'),
+      subtitle: AppLocalizations.t(context, 'accountActions.downloadInfo'),
       children: [
         for (final format in ['json', 'csv']) ...[
           if (format == 'csv') const SizedBox(height: AppSpacing.sm),
@@ -222,8 +276,12 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
             onPressed: _exportFormat != null ? null : () => _export(format),
             child: Text(
               _exportFormat == format
-                  ? 'Preparing…'
-                  : 'Download ${format.toUpperCase()}',
+                  ? AppLocalizations.t(context, 'accountActions.preparing')
+                  : AppLocalizations.t(
+                      context,
+                      'accountActions.downloadFormat',
+                      {'format': format.toUpperCase()},
+                    ),
             ),
           ),
         ],
@@ -236,13 +294,19 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
     try {
       final saved = await _remote.saveExport(format);
       if (saved && mounted) {
-        AppSnackbar.success(context, 'Your data export has downloaded');
+        AppSnackbar.success(
+          context,
+          AppLocalizations.t(context, 'accountActions.downloaded'),
+        );
       }
     } catch (error) {
       if (mounted) {
         AppSnackbar.error(
           context,
-          accountActionError(error, 'Could not generate your data export.'),
+          accountActionError(
+            error,
+            AppLocalizations.t(context, 'accountActions.downloadError'),
+          ),
         );
       }
     } finally {
@@ -270,7 +334,10 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
       if (mounted) {
         AppSnackbar.error(
           context,
-          accountActionError(error, 'Could not update this setting.'),
+          accountActionError(
+            error,
+            AppLocalizations.t(context, 'accountActions.privacySaveError'),
+          ),
         );
       }
     } finally {
@@ -281,30 +348,37 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
   List<Widget> _danger() => [
     ProfileSectionCard(
       icon: Icons.logout_rounded,
-      title: 'Sign out of other devices',
-      subtitle: 'This ends every session, including the one on this device.',
+      title: AppLocalizations.t(context, 'accountActions.signOutHeading'),
+      subtitle: AppLocalizations.t(context, 'accountActions.signOutInfo'),
       children: [
         OutlinedButton(
           onPressed: _busy
               ? null
               : () {
                   final signOut = _signOutAfterSuccess(
-                    'Signed out of all devices. Please sign in again.',
+                    AppLocalizations.t(context, 'accountActions.signedOut'),
                   );
-                  _run(() async {
-                    await _remote.signOutEverywhere();
-                    signOut();
-                  }, 'Could not sign out of other devices.');
+                  _run(
+                    () async {
+                      await _remote.signOutEverywhere();
+                      signOut();
+                    },
+                    AppLocalizations.t(context, 'accountActions.signOutError'),
+                  );
                 },
-          child: Text(_busy ? 'Signing out…' : 'Sign out everywhere'),
+          child: Text(
+            _busy
+                ? AppLocalizations.t(context, 'accountActions.signingOut')
+                : AppLocalizations.t(context, 'accountActions.signOutAll'),
+          ),
         ),
       ],
     ),
     const SizedBox(height: AppSpacing.md),
     ProfileSectionCard(
       icon: Icons.delete_outline_rounded,
-      title: 'Delete account',
-      subtitle: 'Your data is permanently deleted 30 days after you confirm.',
+      title: AppLocalizations.t(context, 'accountActions.delete'),
+      subtitle: AppLocalizations.t(context, 'accountActions.deleteInfo'),
       children: [
         FutureBuilder<DateTime?>(
           future: _deletion,
@@ -315,38 +389,71 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
             if (snapshot.hasError) {
               return TextButton(
                 onPressed: _refreshDeletion,
-                child: const Text('Could not load deletion status. Try again.'),
+                child: Text(
+                  AppLocalizations.t(
+                    context,
+                    'accountActions.deleteStatusError',
+                  ),
+                ),
               );
             }
             final date = snapshot.data;
             if (date != null) {
-              final label = DateFormat('d MMMM y', 'en').format(date.toLocal());
+              final label = DateFormat.yMMMMd(
+                Localizations.localeOf(context).languageCode,
+              ).format(date.toLocal());
               return Column(
                 children: [
-                  const Text('Account scheduled for deletion'),
                   Text(
-                    'Your account and all its data will be permanently deleted on $label. You can cancel any time before then.',
+                    AppLocalizations.t(
+                      context,
+                      'accountActions.scheduledHeading',
+                    ),
+                  ),
+                  Text(
+                    AppLocalizations.t(context, 'accountActions.deleteDate', {
+                      'date': label,
+                    }),
                   ),
                   OutlinedButton(
                     onPressed: _busy
                         ? null
-                        : () => _run(() async {
-                            await _remote.cancelAccountDeletion();
-                            if (!context.mounted) return;
-                            _refreshDeletion();
-                            AppSnackbar.success(
+                        : () => _run(
+                            () async {
+                              await _remote.cancelAccountDeletion();
+                              if (!context.mounted) return;
+                              _refreshDeletion();
+                              AppSnackbar.success(
+                                context,
+                                AppLocalizations.t(
+                                  context,
+                                  'accountActions.deleteCancelled',
+                                ),
+                              );
+                            },
+                            AppLocalizations.t(
                               context,
-                              'Account deletion cancelled',
-                            );
-                          }, 'Could not cancel deletion.'),
-                    child: Text(_busy ? 'Cancelling…' : 'Cancel deletion'),
+                              'accountActions.deleteCancelError',
+                            ),
+                          ),
+                    child: Text(
+                      _busy
+                          ? AppLocalizations.t(
+                              context,
+                              'accountActions.cancelling',
+                            )
+                          : AppLocalizations.t(
+                              context,
+                              'accountActions.cancelDeletion',
+                            ),
+                    ),
                   ),
                 ],
               );
             }
             return OutlinedButton(
               onPressed: _busy ? null : _confirmDeletion,
-              child: const Text('Delete account'),
+              child: Text(AppLocalizations.t(context, 'accountActions.delete')),
             );
           },
         ),
@@ -360,19 +467,28 @@ class _AccountSettingsActionsState extends State<AccountSettingsActions> {
     final scheduled = await showDialog<bool>(
       context: context,
       builder: (_) => AccountInputDialog(
-        title: 'Delete your account',
-        description:
-            'Your account and its data are deleted 30 days after you confirm. Sign in before then to cancel.',
-        fields: const ['Type DELETE to confirm', 'Your password'],
-        actionLabel: 'Delete my account',
-        busyLabel: 'Scheduling…',
+        title: AppLocalizations.t(context, 'accountActions.deleteTitle'),
+        description: AppLocalizations.t(
+          context,
+          'accountActions.deleteDescription',
+        ),
+        obscuredFields: const {1},
+        fields: [
+          AppLocalizations.t(context, 'accountActions.deleteType'),
+          AppLocalizations.t(context, 'accountActions.password'),
+        ],
+        actionLabel: AppLocalizations.t(context, 'accountActions.deleteAction'),
+        busyLabel: AppLocalizations.t(context, 'accountActions.scheduling'),
         enabled: (values) => values[0] == 'DELETE' && values[1].isNotEmpty,
         submit: (values) => _remote.requestAccountDeletion(values[1]),
       ),
     );
     if (mounted && scheduled == true) {
       _refreshDeletion();
-      AppSnackbar.success(context, 'Account deletion scheduled');
+      AppSnackbar.success(
+        context,
+        AppLocalizations.t(context, 'accountActions.deleteScheduled'),
+      );
     }
   }
 }
@@ -389,6 +505,7 @@ class AccountInputDialog extends StatefulWidget {
     required this.submit,
     this.validate,
     this.codeOnly = false,
+    this.obscuredFields = const {},
     this.extra,
   });
 
@@ -398,6 +515,7 @@ class AccountInputDialog extends StatefulWidget {
   final String? Function(List<String>)? validate;
   final Future<void> Function(List<String>) submit;
   final bool codeOnly;
+  final Set<int> obscuredFields;
   final Widget? extra;
 
   @override
@@ -423,7 +541,10 @@ class _AccountInputDialogState extends State<AccountInputDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = accountActionError(error, 'Could not complete the request.');
+        _error = accountActionError(
+          error,
+          AppLocalizations.t(context, 'accountActions.requestError'),
+        );
       });
     }
   }
@@ -443,9 +564,7 @@ class _AccountInputDialogState extends State<AccountInputDialog> {
               TextField(
                 decoration: InputDecoration(labelText: widget.fields[i]),
                 enabled: !_busy,
-                obscureText: widget.fields[i].toLowerCase().contains(
-                  'password',
-                ),
+                obscureText: widget.obscuredFields.contains(i),
                 keyboardType: widget.codeOnly ? TextInputType.number : null,
                 inputFormatters: widget.codeOnly
                     ? [
@@ -466,7 +585,7 @@ class _AccountInputDialogState extends State<AccountInputDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(AppLocalizations.t(context, 'accountActions.cancel')),
         ),
         FilledButton(
           onPressed: _busy || !widget.enabled(_values) ? null : _submit,

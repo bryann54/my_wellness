@@ -6,8 +6,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_wellness/common/helpers/app_router.gr.dart';
+import 'package:my_wellness/common/helpers/base_usecase.dart';
+import 'package:my_wellness/common/notifiers/locale_provider.dart';
 import 'package:my_wellness/common/res/app_theme.dart';
 import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/app_tab_bar.dart';
@@ -22,6 +25,7 @@ import 'package:my_wellness/features/account/presentation/widgets/profile_detail
 import 'package:my_wellness/features/account/presentation/widgets/profile_details/profile_details_shimmer.dart';
 import 'package:my_wellness/features/geography/data/datasources/geography_remote_datasource.dart';
 import 'package:my_wellness/features/geography/domain/entities/county.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _profile = HealthProfile(
@@ -74,18 +78,33 @@ void main() {
         );
         final account = getIt<AccountBloc>();
         addTearDown(account.close);
+        final routerConfig = router.config(
+          deepLinkBuilder: (_) => DeepLink([route]),
+        );
+        final locale = LocaleProvider();
+        addTearDown(locale.dispose);
         await tester.pumpWidget(
           BlocProvider.value(
             value: account,
-            child: MaterialApp.router(
-              routerConfig: router.config(
-                deepLinkBuilder: (_) => DeepLink([route]),
-              ),
-              localizationsDelegates: const [AppLocalizations.delegate],
-              theme: isProfileRoute ? AppTheme.dark : AppTheme.light,
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(disableAnimations: true),
-                child: child!,
+            child: ChangeNotifierProvider.value(
+              value: locale,
+              child: Consumer<LocaleProvider>(
+                builder: (context, provider, _) => MaterialApp.router(
+                  routerConfig: routerConfig,
+                  locale: provider.locale,
+                  supportedLocales: const [Locale('en'), Locale('sw')],
+                  localizationsDelegates: const [
+                    AppLocalizations.delegate,
+                    ...GlobalMaterialLocalizations.delegates,
+                  ],
+                  theme: isProfileRoute ? AppTheme.dark : AppTheme.light,
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(disableAnimations: true),
+                    child: child!,
+                  ),
+                ),
               ),
             ),
           ),
@@ -96,6 +115,31 @@ void main() {
           expect(find.text('ACCOUNT SETTINGS'), findsOneWidget);
           expect(find.byType(EditableDetailsSection), findsNothing);
           expect(repository.rawRequests, 0);
+          await tester.tap(find.text('Language'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Kiswahili'));
+          await tester.pumpAndSettle();
+          expect(find.text('MIPANGILIO YA AKAUNTI'), findsOneWidget);
+          expect(
+            LocaleProvider()..loadLocale(),
+            isA<LocaleProvider>().having(
+              (provider) => provider.locale.languageCode,
+              'saved language',
+              'sw',
+            ),
+          );
+          expect(account.state.currentLang, 'sw');
+          await tester.tap(find.text('Usalama'));
+          await tester.pumpAndSettle();
+          expect(find.text('Nenosiri na kuingia'), findsOneWidget);
+          expect(find.text('Password & sign-in'), findsNothing);
+          await router.maybePop();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Lugha'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('English'));
+          await tester.pumpAndSettle();
+          expect(find.text('ACCOUNT SETTINGS'), findsOneWidget);
           await tester.tap(find.text('Security'));
           await tester.pumpAndSettle();
           expect(find.text('Password & sign-in'), findsOneWidget);
@@ -134,7 +178,7 @@ void main() {
         expect(find.text('ACCOUNT SETTINGS'), findsOneWidget);
         expect(find.byType(EditableDetailsSection), findsNothing);
         expect(repository.rawRequests, 1);
-        unawaited(router.pushPath('/account?tab=general'));
+        unawaited(router.pushPath('/account?tab=unrecognized'));
         await tester.pumpAndSettle();
         expect(find.text('Test Member'), findsOneWidget);
         expect(find.byType(ProfileDetailsShimmer), findsNothing);
@@ -173,6 +217,10 @@ class _AccountRepository extends Fake implements AccountRepository {
   final response = Completer<Either<Failure, HealthProfile>>();
   late Future<Either<Failure, HealthProfile>> rawResponse = response.future;
   int rawRequests = 0;
+
+  @override
+  Future<Either<Failure, NoParams>> changeLanguage(String code) async =>
+      Right(NoParams());
 
   @override
   Future<Either<Failure, HealthProfile>> getProfile({bool raw = false}) {

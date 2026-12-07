@@ -7,133 +7,147 @@ import 'package:my_wellness/features/auth/data/datasources/auth_local_datasource
 
 @lazySingleton
 class AuthInterceptor extends Interceptor {
+  AuthInterceptor(this._localDataSource);
+
+  static const _protected = 'authenticatedRequest';
+  static const _retried = 'retriedAfterRefresh';
   final AuthLocalDataSource _localDataSource;
-  final Dio _refreshDio;
+  late final Dio _client;
+  Completer<String?>? _refresh;
+  ({String previous, String current})? _rotation;
+  final _sessionInvalidated = StreamController<void>.broadcast();
 
-  Completer<String?>? _refreshTokenCompleter;
+  Stream<void> get sessionInvalidated => _sessionInvalidated.stream;
 
-  AuthInterceptor(this._localDataSource, @Named('BaseUrl') String baseUrl)
-    : _refreshDio = Dio(BaseOptions(baseUrl: baseUrl));
+  void attach(Dio client) {
+    _client = client;
+    client.interceptors.add(this);
+  }
 
   @override
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    final bool requiresToken = options.headers['requiresToken'] ?? true;
-
+    final requiresToken =
+        options.headers.remove('requiresToken') as bool? ??
+        options.extra[_protected] as bool? ??
+        true;
+    options.extra[_protected] = requiresToken;
     if (!requiresToken) {
-      options.headers.remove('requiresToken');
-      return handler.next(options);
+      options.headers.remove('Authorization');
+      handler.next(options);
+      return;
     }
 
-    final accessToken = await _localDataSource.getAccessToken();
-
-    if (accessToken != null && accessToken.isNotEmpty) {
-      options.headers['Authorization'] = 'Bearer $accessToken';
+    try {
+      final access = await _localDataSource.getAccessToken();
+      if (options.extra[_retried] == true &&
+          options.headers['Authorization'] != 'Bearer $access') {
+        handler.reject(DioException(requestOptions: options));
+        return;
+      }
+      if (access != null && access.isNotEmpty) {
+        options.headers['Authorization'] = 'Bearer $access';
+      } else {
+        options.headers.remove('Authorization');
+      }
+      handler.next(options);
+    } on Exception {
+      handler.reject(
+        DioException(requestOptions: options, type: DioExceptionType.unknown),
+      );
     }
-
-    options.headers.remove('requiresToken');
-
-    return handler.next(options);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
-    if (err.response?.statusCode == 401) {
-      if (err.requestOptions.path.contains(ApiEndpoints.authTokenRefresh)) {
-        await _localDataSource.clearAuthData();
-        return handler.next(err);
-      }
-
-      // Retrying a mutation can duplicate a clinical submission. Only replay
-      // idempotent reads; callers surface an expired session for every write.
-      final method = err.requestOptions.method.toUpperCase();
-      if (method != 'GET' && method != 'HEAD') {
-        await _localDataSource.clearAuthData();
-        return handler.next(err);
-      }
-
-      final refresh = await _handleTokenRefresh(
-        err.requestOptions.headers['X-Mobile-Client-Secret'] as String?,
-      );
-
-      if (refresh.token != null) {
-        return handler.resolve(
-          await _retry(err.requestOptions, refresh.token!),
-        );
-      } else if (refresh.invalid) {
-        await _localDataSource.clearAuthData();
-      }
+    final request = err.requestOptions;
+    if (err.response?.statusCode != 401 ||
+        request.extra[_protected] != true ||
+        request.extra[_retried] == true) {
+      handler.next(err);
+      return;
     }
-
-    return handler.next(err);
-  }
-
-  Future<({String? token, bool invalid})> _handleTokenRefresh(
-    String? mobileClientSecret,
-  ) async {
-    if (_refreshTokenCompleter != null &&
-        !_refreshTokenCompleter!.isCompleted) {
-      return (token: await _refreshTokenCompleter!.future, invalid: false);
-    }
-
-    _refreshTokenCompleter = Completer<String?>();
 
     try {
-      final refreshToken = await _localDataSource.getRefreshToken();
-
-      if (refreshToken == null) {
-        throw Exception('No Refresh Token');
+      final access = await _localDataSource.getAccessToken();
+      final sent = request.headers['Authorization'];
+      final rotation = _rotation;
+      final String? token;
+      if (sent == (access == null ? null : 'Bearer $access')) {
+        token = await _refreshAccess(access);
+      } else {
+        token =
+            rotation?.current == access &&
+                sent == 'Bearer ${rotation?.previous}'
+            ? access
+            : null;
       }
-
-      final response = await _refreshDio.post(
-        ApiEndpoints.authTokenRefresh,
-        data: {'refresh': refreshToken},
-        options: Options(
-          headers: {'X-Mobile-Client-Secret': ?mobileClientSecret},
-        ),
+      // The mobile architecture prohibits automatically replaying writes.
+      if (token == null || !const {'GET', 'HEAD'}.contains(request.method)) {
+        handler.next(err);
+        return;
+      }
+      final retry = request.copyWith(
+        headers: {...request.headers, 'Authorization': 'Bearer $token'},
+        extra: {...request.extra, _retried: true},
       );
-
-      final access = response.data['access'] as String?;
-
-      if (access == null) {
-        throw Exception('No access token in refresh response');
-      }
-
-      // Server may or may not rotate the refresh token.
-      final refresh = response.data['refresh'] as String? ?? refreshToken;
-
-      await _localDataSource.saveTokens(access: access, refresh: refresh);
-
-      _refreshTokenCompleter!.complete(access);
-
-      return (token: access, invalid: false);
-    } on DioException catch (error) {
-      _refreshTokenCompleter!.complete(null);
-      // The contract uses 400 for expired, blacklisted and reused refresh
-      // tokens. Network, throttling and server errors are transient and must
-      // not erase the stored session.
-      return (token: null, invalid: error.response?.statusCode == 400);
-    } catch (_) {
-      _refreshTokenCompleter!.complete(null);
-      return (token: null, invalid: false);
-    } finally {
-      _refreshTokenCompleter = null;
+      handler.resolve(await _client.fetch<dynamic>(retry));
+    } on DioException catch (retryError) {
+      handler.next(retryError);
+    } on Exception {
+      handler.next(err);
     }
   }
 
-  Future<Response> _retry(RequestOptions requestOptions, String token) async {
-    final options = Options(
-      method: requestOptions.method,
-      headers: {...requestOptions.headers, 'Authorization': 'Bearer $token'},
-    );
+  Future<String?> _refreshAccess(String? previousAccess) async {
+    final inFlight = _refresh;
+    if (inFlight != null) return inFlight.future;
 
-    return _refreshDio.request(
-      requestOptions.path,
-      data: requestOptions.data,
-      queryParameters: requestOptions.queryParameters,
-      options: options,
-    );
+    final completer = _refresh = Completer<String?>();
+    String? access;
+    String? previous;
+    try {
+      previous = await _localDataSource.getRefreshToken();
+      if (previous == null || previous.isEmpty) return null;
+
+      final result = await _client.post<Map<String, dynamic>>(
+        ApiEndpoints.authTokenRefresh,
+        data: {'refresh': previous},
+        options: Options(headers: {'requiresToken': false}),
+      );
+      final nextAccess = result.data?['access'];
+      final nextRefresh = result.data?['refresh'];
+      if (nextAccess is! String ||
+          nextAccess.isEmpty ||
+          nextRefresh is! String ||
+          nextRefresh.isEmpty ||
+          await _localDataSource.getRefreshToken() != previous) {
+        return null;
+      }
+      await _localDataSource.saveTokens(
+        access: nextAccess,
+        refresh: nextRefresh,
+      );
+      access = nextAccess;
+      if (previousAccess != null) {
+        _rotation = (previous: previousAccess, current: nextAccess);
+      }
+    } on DioException catch (error) {
+      if (previous != null &&
+          const {400, 401}.contains(error.response?.statusCode) &&
+          await _localDataSource.getRefreshToken() == previous) {
+        await _localDataSource.clearAuthData();
+        _rotation = null;
+        _sessionInvalidated.add(null);
+      }
+    } on Exception {
+      // Preserve the stored session on a transient or malformed response.
+    } finally {
+      _refresh = null;
+      completer.complete(access);
+    }
+    return access;
   }
 }

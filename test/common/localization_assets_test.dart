@@ -1,9 +1,19 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_wellness/common/res/l10n.dart';
 
 void main() {
+  testWidgets('missing translations never display the resource key', (
+    tester,
+  ) async {
+    final locale = AppLocalizations(const Locale('sw'));
+    await tester.runAsync(locale.load);
+    expect(locale.translate('auth.logoutsub'), isEmpty);
+  });
+
   test('booking cards have a localized referral action', () {
     for (final locale in ['assets/lang/en.json', 'assets/lang/sw.json']) {
       expect(
@@ -28,7 +38,7 @@ void main() {
   test('direct UI localization lookups reference known keys', () {
     final keys = _leafKeys(_readLocale('assets/lang/en.json'));
     final lookup = RegExp(
-      r"""AppLocalizations\.(?:getString|t)\(\s*context,\s*['"]([\w.]+)['"]""",
+      r"""AppLocalizations\.(?:getString|t)\(\s*\w+,\s*['"]([\w.]+)['"]""",
     );
     final missing = <String>[];
     for (final file in Directory(

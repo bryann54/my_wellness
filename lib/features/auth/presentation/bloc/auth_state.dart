@@ -1,3 +1,4 @@
+import 'package:my_wellness/core/errors/failures.dart';
 import 'package:equatable/equatable.dart';
 import 'package:my_wellness/features/auth/domain/entities/signup_pending_entity.dart';
 import 'package:my_wellness/features/auth/domain/entities/user_entity.dart';
@@ -21,19 +22,19 @@ enum KycStatus { idle, verifying, verified, error }
 class AuthState extends Equatable {
   final AuthStatus status;
   final UserEntity? user;
-  final String? errorMessage;
+  final Failure? errorFailure;
   final SignupPendingEntity? pendingSignup;
   final String? mfaToken;
   final bool shrLinkagePending;
 
   final KycStatus kycStatus;
   final VerifiedIdentity? verifiedIdentity;
-  final String? kycError;
+  final Failure? kycError;
 
   const AuthState({
     this.status = AuthStatus.initial,
     this.user,
-    this.errorMessage,
+    this.errorFailure,
     this.pendingSignup,
     this.mfaToken,
     this.shrLinkagePending = false,
@@ -45,11 +46,11 @@ class AuthState extends Equatable {
   AuthState copyWith({
     AuthStatus? status,
     UserEntity? user,
-    String? errorMessage,
+    Failure? errorFailure,
     SignupPendingEntity? pendingSignup,
     KycStatus? kycStatus,
     VerifiedIdentity? verifiedIdentity,
-    String? kycError,
+    Failure? kycError,
     bool clearUser = false,
     bool clearError = false,
     bool clearPending = false,
@@ -62,7 +63,7 @@ class AuthState extends Equatable {
     return AuthState(
       status: status ?? this.status,
       user: clearUser ? null : user ?? this.user,
-      errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      errorFailure: clearError ? null : errorFailure ?? this.errorFailure,
       pendingSignup: clearPending ? null : pendingSignup ?? this.pendingSignup,
       mfaToken: clearMfa ? null : mfaToken ?? this.mfaToken,
       kycStatus: kycStatus ?? this.kycStatus,
@@ -78,7 +79,7 @@ class AuthState extends Equatable {
   List<Object?> get props => [
     status,
     user,
-    errorMessage,
+    errorFailure,
     pendingSignup,
     mfaToken,
     kycStatus,

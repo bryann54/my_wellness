@@ -9,6 +9,7 @@ import 'package:my_wellness/common/constants/hero.dart';
 import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/res/app_spacing.dart';
 import 'package:my_wellness/common/res/l10n.dart';
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
 import 'package:my_wellness/features/app_lock/presentation/bloc/app_lock_bloc.dart';
 import 'package:my_wellness/features/auth/domain/entities/signup_pending_entity.dart';
@@ -18,8 +19,6 @@ import 'package:my_wellness/features/auth/presentation/bloc/auth_state.dart';
 import 'package:my_wellness/features/auth/presentation/widgets/shared/auth_button.dart';
 import 'package:my_wellness/features/auth/presentation/widgets/shared/auth_header.dart';
 import 'package:my_wellness/features/auth/presentation/widgets/shared/otp_input.dart';
-import 'package:my_wellness/core/di/injector.dart';
-import 'package:my_wellness/features/health_profile/presentation/bloc/health_history_bloc.dart';
 
 @RoutePage()
 class VerificationScreen extends StatefulWidget {
@@ -68,7 +67,12 @@ class _VerificationScreenState extends State<VerificationScreen> {
 
   void _submit(SignupPendingEntity pending) {
     if (!_isComplete) {
-      setState(() => _errorText = 'Enter all 6 digits');
+      setState(
+        () => _errorText = AppLocalizations.t(
+          context,
+          'verificationCopy.allDigits',
+        ),
+      );
       return;
     }
     setState(() => _errorText = null);
@@ -107,15 +111,20 @@ class _VerificationScreenState extends State<VerificationScreen> {
       body: BlocConsumer<AuthBloc, AuthState>(
         listenWhen: (prev, curr) =>
             prev.status != curr.status ||
-            prev.errorMessage != curr.errorMessage,
+            prev.errorFailure != curr.errorFailure,
         listener: (context, state) async {
           if (state.status == AuthStatus.unauthenticated &&
               state.pendingSignup == null) {
-            AppSnackbar.success(context, 'Verification complete.');
+            AppSnackbar.success(
+              context,
+              AppLocalizations.t(context, 'verificationCopy.finished'),
+            );
           }
           if (state.status == AuthStatus.authenticated) {
-            getIt<HealthHistoryBloc>().add(const ClearHealthHistoryEvent());
-            AppSnackbar.success(context, 'Account verified.');
+            AppSnackbar.success(
+              context,
+              AppLocalizations.t(context, 'verificationCopy.verified'),
+            );
             if (state.shrLinkagePending) {
               await context.router.push(const ShrConsentRoute());
               if (!context.mounted) return;
@@ -124,10 +133,15 @@ class _VerificationScreenState extends State<VerificationScreen> {
             context.router.replaceAll([const MainRoute()]);
           }
           if (state.status == AuthStatus.awaitingSignupConfirmation &&
-              state.errorMessage != null) {
-            setState(() => _errorText = state.errorMessage);
+              state.errorFailure != null) {
+            final message = localizedFailure(
+              context,
+              state.errorFailure!,
+              fallbackKey: 'auth.genericError',
+            );
+            setState(() => _errorText = message);
             _otpKey.currentState?.clear();
-            AppSnackbar.error(context, state.errorMessage!);
+            AppSnackbar.error(context, message);
           }
         },
         builder: (context, state) {
@@ -221,7 +235,9 @@ class _VerificationScreenState extends State<VerificationScreen> {
 
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Sent to ${pending.destination}',
+                    AppLocalizations.t(context, 'verificationCopy.sentTo', {
+                      'destination': pending.destination,
+                    }),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurface.withValues(

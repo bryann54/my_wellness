@@ -92,14 +92,24 @@ import '../../features/geography/domain/usecases/get_wards_usecase.dart'
     as _i903;
 import '../../features/geography/presentation/bloc/geography_bloc.dart'
     as _i137;
+import '../../features/health_profile/data/datasources/dha_connection_remote_datasource.dart'
+    as _i541;
 import '../../features/health_profile/data/datasources/health_history_remote_datasource.dart'
     as _i106;
+import '../../features/health_profile/data/repositories/dha_connection_repository_impl.dart'
+    as _i448;
 import '../../features/health_profile/data/repositories/health_history_repository_impl.dart'
     as _i998;
+import '../../features/health_profile/domain/repositories/dha_connection_repository.dart'
+    as _i84;
 import '../../features/health_profile/domain/repositories/health_history_repository.dart'
     as _i691;
 import '../../features/health_profile/domain/usecases/get_health_history.dart'
     as _i110;
+import '../../features/health_profile/domain/usecases/manage_dha_connection.dart'
+    as _i1034;
+import '../../features/health_profile/presentation/bloc/dha_connection_cubit.dart'
+    as _i387;
 import '../../features/health_profile/presentation/bloc/health_history_bloc.dart'
     as _i693;
 import '../../features/home/data/datasources/home_dashboard_remote_datasource.dart'
@@ -209,10 +219,7 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i731.AppLockRepositoryImpl(gh<_i101.AppLockDataSource>()),
     );
     gh.lazySingleton<_i878.AuthInterceptor>(
-      () => _i878.AuthInterceptor(
-        gh<_i992.AuthLocalDataSource>(),
-        gh<String>(instanceName: 'BaseUrl'),
-      ),
+      () => _i878.AuthInterceptor(gh<_i992.AuthLocalDataSource>()),
     );
     gh.lazySingleton<_i934.SharedPreferencesManager>(
       () => _i934.SharedPreferencesManager(gh<_i460.SharedPreferences>()),
@@ -264,6 +271,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i302.AccountRemoteDataSource>(
       () => _i302.AccountRemoteDataSourceImpl(gh<_i671.ApiClient>()),
+    );
+    gh.lazySingleton<_i541.DhaConnectionRemoteDataSource>(
+      () => _i541.DhaConnectionRemoteDataSource(gh<_i671.ApiClient>()),
     );
     gh.lazySingleton<_i220.NotificationPreferencesRemoteDataSource>(
       () => _i220.NotificationPreferencesRemoteDataSourceImpl(
@@ -385,6 +395,11 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i46.RestoreSessionUseCase>(
       () => _i46.RestoreSessionUseCase(gh<_i787.AuthRepository>()),
+    );
+    gh.lazySingleton<_i84.DhaConnectionRepository>(
+      () => _i448.DhaConnectionRepositoryImpl(
+        gh<_i541.DhaConnectionRemoteDataSource>(),
+      ),
     );
     gh.lazySingleton<_i578.NotificationPreferencesRepository>(
       () => _i159.NotificationPreferencesRepositoryImpl(
@@ -752,6 +767,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i178.CreateReferralFromReadingUseCase>(),
       ),
     );
+    gh.lazySingleton<_i1034.ManageDhaConnection>(
+      () => _i1034.ManageDhaConnection(gh<_i84.DhaConnectionRepository>()),
+    );
     gh.lazySingleton<_i493.GetHomeDashboardUseCase>(
       () => _i493.GetHomeDashboardUseCase(gh<_i636.HomeDashboardRepository>()),
     );
@@ -767,6 +785,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.factory<_i202.HomeBloc>(
       () => _i202.HomeBloc(gh<_i493.GetHomeDashboardUseCase>()),
+    );
+    gh.factory<_i387.DhaConnectionCubit>(
+      () => _i387.DhaConnectionCubit(gh<_i1034.ManageDhaConnection>()),
     );
     gh.factory<_i902.VitalsBloc>(
       () => _i902.VitalsBloc(
@@ -784,7 +805,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i644.NotificationPreferencesUseCases>(),
       ),
     );
-    gh.lazySingleton<_i693.HealthHistoryBloc>(
+    gh.factory<_i693.HealthHistoryBloc>(
       () => _i693.HealthHistoryBloc(gh<_i110.GetHealthHistoryUseCase>()),
     );
     gh.factory<_i767.AppointmentsBloc>(

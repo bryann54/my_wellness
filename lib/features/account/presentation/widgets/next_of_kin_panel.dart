@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
 import 'package:my_wellness/core/api_client/client/api_client.dart';
@@ -57,16 +58,22 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          pending ? 'Cancel this invitation?' : "End $title's access now?",
+          pending
+              ? AppLocalizations.t(context, 'kinSettings.cancelInviteQuestion')
+              : AppLocalizations.t(context, 'kinSettings.endAccess', {
+                  'name': title,
+                }),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep'),
+            child: Text(AppLocalizations.t(context, 'kinSettings.keep')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Yes, remove'),
+            child: Text(
+              AppLocalizations.t(context, 'kinSettings.removeConfirm'),
+            ),
           ),
         ],
       ),
@@ -76,8 +83,10 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
       () async {
         await _client.delete(url: '$_path$id/', options: ApiClient.protected);
       },
-      pending ? 'Invitation cancelled' : 'Access ended',
-      'Could not remove them',
+      pending
+          ? AppLocalizations.t(context, 'kinSettings.inviteCancelled')
+          : AppLocalizations.t(context, 'kinSettings.accessEnded'),
+      AppLocalizations.t(context, 'kinSettings.removeError'),
     );
   }
 
@@ -90,7 +99,10 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
     ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
     final title = [grant['name'], grant['kin_name'], contacts]
         .whereType<String>()
-        .firstWhere((value) => value.isNotEmpty, orElse: () => 'Next of kin');
+        .firstWhere(
+          (value) => value.isNotEmpty,
+          orElse: () => AppLocalizations.t(context, 'kinSettings.fallbackName'),
+        );
     final digits = grant['holder_digits']?.toString();
     return Card.outlined(
       child: Padding(
@@ -100,20 +112,20 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
           children: [
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             if (contacts.isNotEmpty) Text(contacts),
-            Text(pending ? 'Waiting for them' : 'Has access'),
+            Text(
+              pending
+                  ? AppLocalizations.t(context, 'kinSettings.waiting')
+                  : AppLocalizations.t(context, 'kinSettings.hasAccess'),
+            ),
             if (!pending && grant['bp_alerts_enabled'] == true)
-              const Text('Gets your blood pressure readings on WhatsApp'),
+              Text(AppLocalizations.t(context, 'kinSettings.bpAlerts')),
             if (pending && digits != null) ...[
-              const Text(
-                'Your 3 digits. Tell them only when they contact you.',
-              ),
+              Text(AppLocalizations.t(context, 'kinSettings.holderCode')),
               Text(digits, style: Theme.of(context).textTheme.headlineSmall),
-              const Text(
-                "They received a link and 3 digits of their own. They can't accept without yours.",
-              ),
+              Text(AppLocalizations.t(context, 'kinSettings.recipientCode')),
             ],
             if (pending && grant['code_locked'] == true)
-              const Text('Too many wrong tries. Send a new code to continue.'),
+              Text(AppLocalizations.t(context, 'kinSettings.locked')),
             Wrap(
               children: [
                 if (pending)
@@ -127,14 +139,26 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
                                 options: ApiClient.protected,
                               );
                             },
-                            'New code sent. Your digits have changed too.',
-                            'Could not send a new code',
+                            AppLocalizations.t(context, 'kinSettings.resent'),
+                            AppLocalizations.t(
+                              context,
+                              'kinSettings.resendError',
+                            ),
                           ),
-                    child: const Text('Send new code'),
+                    child: Text(
+                      AppLocalizations.t(context, 'kinSettings.resend'),
+                    ),
                   ),
                 TextButton(
                   onPressed: _busy ? null : () => _remove(id, title, pending),
-                  child: Text(pending ? 'Cancel invitation' : 'Remove'),
+                  child: Text(
+                    pending
+                        ? AppLocalizations.t(
+                            context,
+                            'kinSettings.cancelInvite',
+                          )
+                        : AppLocalizations.t(context, 'kinSettings.remove'),
+                  ),
                 ),
               ],
             ),
@@ -151,12 +175,15 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
       barrierDismissible: false,
       builder: (_) => StatefulBuilder(
         builder: (context, updateDialog) => AccountInputDialog(
-          title: 'Add next of kin',
-          description:
-              "We'll send them an invitation with 3 digits. You'll see the other 3 here, so they can only accept after speaking to you.",
-          fields: const ['Phone number', 'Email', 'Their name (optional)'],
-          actionLabel: 'Send invitation',
-          busyLabel: 'Sending…',
+          title: AppLocalizations.t(context, 'kinSettings.add'),
+          description: AppLocalizations.t(context, 'kinSettings.inviteInfo'),
+          fields: [
+            AppLocalizations.t(context, 'kinSettings.phone'),
+            AppLocalizations.t(context, 'kinSettings.email'),
+            AppLocalizations.t(context, 'kinSettings.name'),
+          ],
+          actionLabel: AppLocalizations.t(context, 'kinSettings.send'),
+          busyLabel: AppLocalizations.t(context, 'kinSettings.sending'),
           enabled: (values) =>
               consent &&
               (values[0].trim().isNotEmpty || values[1].trim().isNotEmpty),
@@ -164,9 +191,7 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
             contentPadding: EdgeInsets.zero,
             value: consent,
             onChanged: (value) => updateDialog(() => consent = value == true),
-            title: const Text(
-              'I agree that this person can see everything in my account, including any sexual health, HIV, mental health and cancer records. They can also log vitals, complete assessments, book visits and make payments for me, on this website and on WhatsApp. I can remove them at any time.',
-            ),
+            title: Text(AppLocalizations.t(context, 'kinSettings.consent')),
           ),
           submit: (values) async {
             await _client.post(
@@ -185,50 +210,58 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
     );
     if (!mounted || result != true) return;
     _refresh();
-    AppSnackbar.success(context, 'Invitation sent');
+    AppSnackbar.success(
+      context,
+      AppLocalizations.t(context, 'kinSettings.invited'),
+    );
   }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text('Your next of kin'),
-      const Text(
-        'Someone you trust can use your account from their own login: see your records, log vitals, complete assessments and make payments for you.',
-      ),
+      Text(AppLocalizations.t(context, 'kinSettings.heading')),
+      Text(AppLocalizations.t(context, 'kinSettings.intro')),
       FutureBuilder(
         future: _grants,
         builder: (context, snapshot) {
           if (snapshot.hasError) return _retry();
           final grants = snapshot.data;
-          if (grants == null) return const Text('Loading…');
+          if (grants == null) {
+            return Text(AppLocalizations.t(context, 'kinSettings.loading'));
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (grants.isEmpty) const Text("You haven't added anyone yet."),
+              if (grants.isEmpty)
+                Text(AppLocalizations.t(context, 'kinSettings.empty')),
               for (final grant in grants) _grant(grant),
               if (grants.length >= 3)
-                const Text(
-                  'You can have up to 3. Remove someone to add another.',
-                ),
+                Text(AppLocalizations.t(context, 'kinSettings.limit')),
               OutlinedButton(
                 onPressed: _busy || grants.length >= 3 ? null : _invite,
-                child: const Text('Add next of kin'),
+                child: Text(AppLocalizations.t(context, 'kinSettings.add')),
               ),
             ],
           );
         },
       ),
       const SizedBox(height: 16),
-      const Text('Next of kin activity'),
-      const Text('What your next of kin did in your account, newest first.'),
+      Text(AppLocalizations.t(context, 'kinSettings.activity')),
+      Text(AppLocalizations.t(context, 'kinSettings.activityIntro')),
       FutureBuilder(
         future: _activity,
         builder: (context, snapshot) {
           if (snapshot.hasError) return _retry();
           final activity = snapshot.data;
-          if (activity == null) return const Text('Loading…');
-          if (activity.isEmpty) return const Text('Nothing yet.');
+          if (activity == null) {
+            return Text(AppLocalizations.t(context, 'kinSettings.loading'));
+          }
+          if (activity.isEmpty) {
+            return Text(
+              AppLocalizations.t(context, 'kinSettings.emptyActivity'),
+            );
+          }
           final dates = MaterialLocalizations.of(context);
           return Column(
             children: [
@@ -254,6 +287,6 @@ class _NextOfKinPanelState extends State<NextOfKinPanel> {
 
   Widget _retry() => TextButton(
     onPressed: _refresh,
-    child: const Text('Could not load next of kin. Try again.'),
+    child: Text(AppLocalizations.t(context, 'kinSettings.loadError')),
   );
 }

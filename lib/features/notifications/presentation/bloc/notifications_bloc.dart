@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:injectable/injectable.dart';
-import 'package:my_wellness/common/utils/functions.dart';
+import 'package:my_wellness/core/errors/failures.dart';
 import 'package:my_wellness/features/notifications/data/notification_service.dart';
 import 'package:my_wellness/features/notifications/domain/entities/app_notification.dart';
 import 'package:my_wellness/features/notifications/domain/entities/notification_preference.dart';
@@ -115,10 +115,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     final result = await _preferencesUseCases.load();
     result.fold(
       (failure) => emit(
-        state.copyWith(
-          preferencesLoading: false,
-          preferencesError: mapFailure(failure),
-        ),
+        state.copyWith(preferencesLoading: false, preferencesError: failure),
       ),
       (preferences) => emit(
         state.copyWith(
@@ -169,8 +166,10 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     )) {
       emit(
         state.copyWith(
-          preferencesError:
-              'At least one channel must stay on for medication reminders.',
+          preferencesError: const ValidationFailure(
+            error: '',
+            code: 'required_channel',
+          ),
         ),
       );
       return;
@@ -185,10 +184,7 @@ class NotificationsBloc extends Bloc<NotificationsEvent, NotificationsState> {
     final result = await _preferencesUseCases.save(state.preferences);
     result.fold(
       (failure) => emit(
-        state.copyWith(
-          savingPreferences: false,
-          preferencesError: mapFailure(failure),
-        ),
+        state.copyWith(savingPreferences: false, preferencesError: failure),
       ),
       (preferences) => emit(
         state.copyWith(

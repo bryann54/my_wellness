@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -114,12 +115,18 @@ class _AccountScreenState extends State<AccountScreen> {
     const updateStatuses = {AccountStatus.updated, AccountStatus.updating};
     if (updateStatuses.contains(state.status)) return;
 
-    if (state.successMessage != null) {
-      _showSuccessMessage(context, state.successMessage!);
+    if (state.successMessageKey != null) {
+      _showSuccessMessage(
+        context,
+        AppLocalizations.t(context, state.successMessageKey!),
+      );
       context.read<AccountBloc>().add(const ClearErrorEvent());
     }
-    if (state.errorMessage != null) {
-      _showErrorMessage(context, state.errorMessage!);
+    if (state.errorFailure != null) {
+      _showErrorMessage(
+        context,
+        localizedFailure(context, state.errorFailure!),
+      );
       context.read<AccountBloc>().add(const ClearErrorEvent());
     }
     if (state.status == AccountStatus.deleted) {
@@ -141,7 +148,7 @@ class _AccountScreenState extends State<AccountScreen> {
       message: message,
       type: AppSnackType.error,
       duration: const Duration(seconds: 4),
-      actionLabel: 'Retry',
+      actionLabel: AppLocalizations.t(context, 'common.retry'),
       onAction: () =>
           context.read<AccountBloc>().add(const FetchProfileEvent()),
     );

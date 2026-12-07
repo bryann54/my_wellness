@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:my_wellness/common/res/colors.dart';
 import 'package:my_wellness/common/res/l10n.dart';
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:my_wellness/common/utils/auth_validators.dart';
 import 'package:my_wellness/common/widgets/app_primary_button.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
@@ -241,7 +242,10 @@ class _RegisterStepIdentityState extends State<RegisterStepIdentity> {
           });
         }
         if (state.kycStatus == KycStatus.error && state.kycError != null) {
-          AppSnackbar.error(context, state.kycError!);
+          AppSnackbar.error(
+            context,
+            localizedFailure(context, state.kycError!),
+          );
         }
       },
       builder: (context, state) {

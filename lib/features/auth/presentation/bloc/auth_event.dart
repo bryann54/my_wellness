@@ -95,6 +95,10 @@ class SignOutEvent extends AuthEvent {
   List<Object?> get props => [allDevices];
 }
 
+class SessionInvalidatedEvent extends AuthEvent {
+  const SessionInvalidatedEvent();
+}
+
 class RequestPasswordResetEvent extends AuthEvent {
   final String identifier;
   final String? channel;

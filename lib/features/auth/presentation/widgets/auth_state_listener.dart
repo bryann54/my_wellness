@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/res/l10n.dart';
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
 import 'package:my_wellness/features/app_lock/presentation/bloc/app_lock_bloc.dart';
 import 'package:my_wellness/features/app_lock/presentation/widgets/app_lock_setup_sheet.dart';
@@ -11,8 +12,6 @@ import 'package:my_wellness/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_state.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_event.dart';
 import 'package:my_wellness/features/auth/presentation/widgets/mfa_verification_dialog.dart';
-import 'package:my_wellness/core/di/injector.dart';
-import 'package:my_wellness/features/health_profile/presentation/bloc/health_history_bloc.dart';
 
 class AuthStateListener extends StatelessWidget {
   const AuthStateListener({
@@ -33,7 +32,7 @@ class AuthStateListener extends StatelessWidget {
         BlocListener<AuthBloc, AuthState>(
           listenWhen: (prev, curr) =>
               prev.status != curr.status ||
-              prev.errorMessage != curr.errorMessage,
+              prev.errorFailure != curr.errorFailure,
           listener: _handleAuthState,
         ),
         BlocListener<AppLockBloc, AppLockState>(
@@ -51,7 +50,6 @@ class AuthStateListener extends StatelessWidget {
 
     switch (state.status) {
       case AuthStatus.authenticated:
-        getIt<HealthHistoryBloc>().add(const ClearHealthHistoryEvent());
         _showSuccess(context);
         if (isRegistration && state.shrLinkagePending) {
           await context.router.push(const ShrConsentRoute());
@@ -89,7 +87,13 @@ class AuthStateListener extends StatelessWidget {
       case AuthStatus.mfaExpired:
         AppSnackbar.error(
           context,
-          state.errorMessage ?? _genericError(context),
+          state.errorFailure == null
+              ? _genericError(context)
+              : localizedFailure(
+                  context,
+                  state.errorFailure!,
+                  fallbackKey: 'auth.genericError',
+                ),
         );
 
       case AuthStatus.passwordResetRequested:
@@ -100,7 +104,14 @@ class AuthStateListener extends StatelessWidget {
       case AuthStatus.error:
         AppSnackbar.error(
           context,
-          state.errorMessage ?? _genericError(context),
+          state.errorFailure == null
+              ? _genericError(context)
+              : localizedFailure(
+                  context,
+                  state.errorFailure!,
+                  fallbackKey: 'auth.genericError',
+                  unauthorizedKey: 'auth.loginErrorUnauthorized',
+                ),
         );
 
       case AuthStatus.unauthenticated:

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/res/app_spacing.dart';
 import 'package:my_wellness/common/res/l10n.dart';
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:my_wellness/common/widgets/app_primary_button.dart';
 import 'package:my_wellness/common/widgets/appbar/custom_app_bar.dart';
 import 'package:my_wellness/common/widgets/soft_input.dart';
@@ -114,8 +115,9 @@ class _BodyState extends State<_Body> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            state.errorMessage ??
-                AppLocalizations.getString(context, 'common.error'),
+            state.errorFailure == null
+                ? AppLocalizations.t(context, 'common.error')
+                : localizedFailure(context, state.errorFailure!),
           ),
         ),
       );

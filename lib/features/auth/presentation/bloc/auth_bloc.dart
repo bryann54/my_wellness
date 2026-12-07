@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:injectable/injectable.dart';
-import 'package:my_wellness/common/utils/functions.dart';
 import 'package:my_wellness/core/errors/failures.dart';
 import 'package:my_wellness/features/auth/domain/usecases/auth_usecases.dart';
 import 'auth_event.dart';
@@ -63,6 +62,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<ResendSignupEmailEvent>(_onResendSignupEmail);
     on<ResendSignupPhoneEvent>(_onResendSignupPhone);
     on<SignOutEvent>(_onSignOut);
+    on<SessionInvalidatedEvent>(
+      (_, emit) => emit(const AuthState(status: AuthStatus.unauthenticated)),
+    );
     on<RequestPasswordResetEvent>(_onRequestPasswordReset);
     on<ConfirmPasswordResetEvent>(_onConfirmPasswordReset);
     on<VerifyIdentityEvent>(_onVerifyIdentity);
@@ -76,12 +78,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       password: event.password,
     );
     result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: AuthStatus.error,
-          errorMessage: mapFailureToMessage(failure),
-        ),
-      ),
+      (failure) =>
+          emit(state.copyWith(status: AuthStatus.error, errorFailure: failure)),
       (result) {
         if (result.requiresSignupConfirmation) {
           emit(
@@ -135,7 +133,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           status: failure is ValidationFailure && failure.code == 'mfa_expired'
               ? AuthStatus.mfaExpired
               : AuthStatus.mfaRequired,
-          errorMessage: mapFailureToMessage(failure),
+          errorFailure: failure,
           clearMfa:
               failure is ValidationFailure && failure.code == 'mfa_expired',
         ),
@@ -155,12 +153,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(state.copyWith(status: AuthStatus.loading, clearError: true));
     final result = await _signUpUseCase(event.request);
     result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: AuthStatus.error,
-          errorMessage: mapFailureToMessage(failure),
-        ),
-      ),
+      (failure) =>
+          emit(state.copyWith(status: AuthStatus.error, errorFailure: failure)),
       (result) {
         final session = result.session;
         if (session != null) {
@@ -199,7 +193,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       (failure) => emit(
         state.copyWith(
           status: AuthStatus.awaitingSignupConfirmation,
-          errorMessage: mapFailureToMessage(failure),
+          errorFailure: failure,
         ),
       ),
       (session) => emit(
@@ -227,7 +221,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       (failure) => emit(
         state.copyWith(
           status: AuthStatus.awaitingSignupConfirmation,
-          errorMessage: mapFailureToMessage(failure),
+          errorFailure: failure,
         ),
       ),
       (session) => emit(
@@ -248,8 +242,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     final result = await _resendSignupEmailUseCase(email: event.email);
     result.fold(
-      (failure) =>
-          emit(state.copyWith(errorMessage: mapFailureToMessage(failure))),
+      (failure) => emit(state.copyWith(errorFailure: failure)),
       (_) => emit(state.copyWith(clearError: true)),
     );
   }
@@ -260,8 +253,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     final result = await _resendSignupPhoneUseCase(phone: event.phone);
     result.fold(
-      (failure) =>
-          emit(state.copyWith(errorMessage: mapFailureToMessage(failure))),
+      (failure) => emit(state.copyWith(errorFailure: failure)),
       (_) => emit(state.copyWith(clearError: true)),
     );
   }
@@ -270,12 +262,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(state.copyWith(status: AuthStatus.loading));
     final result = await _signOutUseCase(allDevices: event.allDevices);
     result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: AuthStatus.error,
-          errorMessage: mapFailureToMessage(failure),
-        ),
-      ),
+      (failure) =>
+          emit(state.copyWith(status: AuthStatus.error, errorFailure: failure)),
       (_) => emit(
         state.copyWith(
           status: AuthStatus.unauthenticated,
@@ -297,12 +285,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       channel: event.channel,
     );
     result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: AuthStatus.error,
-          errorMessage: mapFailureToMessage(failure),
-        ),
-      ),
+      (failure) =>
+          emit(state.copyWith(status: AuthStatus.error, errorFailure: failure)),
       (_) => emit(state.copyWith(status: AuthStatus.passwordResetRequested)),
     );
   }
@@ -318,12 +302,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       newPassword: event.newPassword,
     );
     result.fold(
-      (failure) => emit(
-        state.copyWith(
-          status: AuthStatus.error,
-          errorMessage: mapFailureToMessage(failure),
-        ),
-      ),
+      (failure) =>
+          emit(state.copyWith(status: AuthStatus.error, errorFailure: failure)),
       (_) => emit(state.copyWith(status: AuthStatus.passwordResetCompleted)),
     );
   }
@@ -338,12 +318,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       idNumber: event.idNumber,
     );
     result.fold(
-      (failure) => emit(
-        state.copyWith(
-          kycStatus: KycStatus.error,
-          kycError: mapFailureToMessage(failure),
-        ),
-      ),
+      (failure) =>
+          emit(state.copyWith(kycStatus: KycStatus.error, kycError: failure)),
       (identity) => emit(
         state.copyWith(
           kycStatus: KycStatus.verified,

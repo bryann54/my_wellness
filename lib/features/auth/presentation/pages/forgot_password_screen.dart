@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:my_wellness/common/res/app_spacing.dart';
 import 'package:my_wellness/common/res/l10n.dart';
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:my_wellness/common/utils/auth_validators.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
 import 'package:my_wellness/common/widgets/appbar/custom_app_bar.dart';
@@ -174,8 +175,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           } else if (state.status == AuthStatus.error) {
             AppSnackbar.error(
               context,
-              state.errorMessage ??
-                  AppLocalizations.getString(context, 'common.error'),
+              state.errorFailure == null
+                  ? AppLocalizations.t(context, 'common.error')
+                  : localizedFailure(context, state.errorFailure!),
             );
           }
         },

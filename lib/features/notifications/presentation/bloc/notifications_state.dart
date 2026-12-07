@@ -18,7 +18,7 @@ class NotificationsState extends Equatable {
   final bool preferencesLoading;
   final bool savingPreferences;
   final bool preferencesSaved;
-  final String? preferencesError;
+  final Failure? preferencesError;
 
   const NotificationsState({
     this.status = NotificationsStatus.idle,
@@ -51,7 +51,7 @@ class NotificationsState extends Equatable {
     bool? preferencesLoading,
     bool? savingPreferences,
     bool? preferencesSaved,
-    String? preferencesError,
+    Failure? preferencesError,
     bool clearPreferencesError = false,
   }) {
     return NotificationsState(

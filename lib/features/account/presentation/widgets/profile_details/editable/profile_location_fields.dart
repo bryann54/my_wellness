@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:my_wellness/core/di/injector.dart';
@@ -138,7 +139,7 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
           });
           _load();
         },
-        child: const Text('Could not load locations. Try again.'),
+        child: Text(AppLocalizations.t(context, 'profileLocation.loadError')),
       );
     }
     final county = widget.county?.id;
@@ -146,17 +147,20 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
     return Column(
       children: [
         _picker<County>(
-          'County',
-          'Choose county',
+          AppLocalizations.t(context, 'profileLocation.county'),
+          AppLocalizations.t(context, 'profileLocation.chooseCounty'),
           _counties ?? const <County>[],
           widget.county,
           (item) => item.name,
           widget.onCountyChanged,
         ),
         _dependent(
-          label: 'Sub-county',
+          label: AppLocalizations.t(context, 'profileLocation.subCounty'),
           parent: county,
-          parentLabel: 'county',
+          parentHint: AppLocalizations.t(
+            context,
+            'profileLocation.chooseCountyFirst',
+          ),
           items: _subCounties,
           load: (id) => _remote.getSubCounties(countyId: id),
           selected: widget.subCounty,
@@ -164,9 +168,12 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
           onChanged: widget.onSubCountyChanged,
         ),
         _dependent(
-          label: 'Constituency',
+          label: AppLocalizations.t(context, 'profileLocation.constituency'),
           parent: county,
-          parentLabel: 'county',
+          parentHint: AppLocalizations.t(
+            context,
+            'profileLocation.chooseCountyFirst',
+          ),
           items: _constituencies,
           load: (id) => _remote.getConstituencies(countyId: id),
           selected: widget.constituency,
@@ -174,9 +181,12 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
           onChanged: widget.onConstituencyChanged,
         ),
         _dependent(
-          label: 'Ward',
+          label: AppLocalizations.t(context, 'profileLocation.ward'),
           parent: constituency,
-          parentLabel: 'constituency',
+          parentHint: AppLocalizations.t(
+            context,
+            'profileLocation.chooseConstituencyFirst',
+          ),
           items: _wards,
           load: (id) => _remote.getWards(constituencyId: id),
           selected: widget.ward,
@@ -190,7 +200,7 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
   Widget _dependent<T>({
     required String label,
     required int? parent,
-    required String parentLabel,
+    required String parentHint,
     required Map<int, Future<List<T>>> items,
     required Future<List<T>> Function(int) load,
     required T? selected,
@@ -198,14 +208,7 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
     required ValueChanged<T?> onChanged,
   }) {
     if (parent == null) {
-      return _picker<T>(
-        label,
-        'Choose a $parentLabel first',
-        const [],
-        null,
-        name,
-        onChanged,
-      );
+      return _picker<T>(label, parentHint, const [], null, name, onChanged);
     }
     return FutureBuilder<List<T>>(
       key: ValueKey((label, parent)),
@@ -214,7 +217,11 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
         if (snapshot.hasError) {
           return TextButton(
             onPressed: () => setState(() => items.remove(parent)),
-            child: Text('Could not load $label. Try again.'),
+            child: Text(
+              AppLocalizations.t(context, 'profileLocation.loadAreaError', {
+                'area': label.toLowerCase(),
+              }),
+            ),
           );
         }
         return Column(
@@ -222,7 +229,9 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
           children: [
             _picker<T>(
               label,
-              'Choose ${label.toLowerCase()}',
+              AppLocalizations.t(context, 'profileLocation.chooseArea', {
+                'area': label.toLowerCase(),
+              }),
               snapshot.data ?? [],
               selected,
               name,
@@ -231,7 +240,11 @@ class _ProfileLocationFieldsState extends State<ProfileLocationFields> {
             if (selected != null)
               TextButton(
                 onPressed: widget.enabled ? () => onChanged(null) : null,
-                child: Text('Clear ${label.toLowerCase()}'),
+                child: Text(
+                  AppLocalizations.t(context, 'profileLocation.clearArea', {
+                    'area': label.toLowerCase(),
+                  }),
+                ),
               ),
           ],
         );

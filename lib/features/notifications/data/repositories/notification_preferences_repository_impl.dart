@@ -48,11 +48,11 @@ class NotificationPreferencesRepositoryImpl
 
   Failure _map(Exception error) {
     if (error is UnauthorizedException) return const UnauthorizedFailure();
-    if (error is ValidationException) {
-      return ValidationFailure(error: error.message);
+    if (error is ValidationException && error.responseMessage != null) {
+      return ValidationFailure(error: error.responseMessage!);
     }
     if (error is NetworkException) return const NetworkFailure();
     if (error is ServerException) return const ServerFailure();
-    return GeneralFailure(error: error.toString());
+    return const ServerFailure();
   }
 }

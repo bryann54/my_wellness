@@ -36,6 +36,7 @@ class AssessmentIntroScreen extends StatelessWidget {
       value: context.read<AssessmentsBloc>(),
       child: AssessmentToastListener(
         child: _AssessmentIntroBody(
+          key: ValueKey((slug, sessionId, retake)),
           slug: slug,
           sessionId: sessionId,
           retake: retake,
@@ -51,6 +52,7 @@ class _AssessmentIntroBody extends StatefulWidget {
   final bool retake;
 
   const _AssessmentIntroBody({
+    super.key,
     required this.slug,
     required this.sessionId,
     required this.retake,
@@ -61,7 +63,7 @@ class _AssessmentIntroBody extends StatefulWidget {
 }
 
 class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
-  bool _navigatedToComplete = false;
+  bool _redirectScheduled = false;
   bool _requested = false;
   Timer? _paymentPoll;
 
@@ -99,12 +101,16 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
     super.dispose();
   }
 
-  void _scheduleCompleteRedirect() {
-    if (_navigatedToComplete) return;
-    _navigatedToComplete = true;
+  void _scheduleRedirect(PageRouteInfo route) {
+    if (_redirectScheduled || ModalRoute.isCurrentOf(context) == false) return;
+    _redirectScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.router.replace(AssessmentCompleteRoute(slug: widget.slug));
+      if (ModalRoute.isCurrentOf(context) == false) {
+        _redirectScheduled = false;
+        return;
+      }
+      context.router.replace(route);
     });
   }
 
@@ -116,14 +122,14 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
     if (!_requested ||
         state.status == AssessmentStatus.loading ||
         state.status == AssessmentStatus.initial) {
-      return const Scaffold(body: SafeArea(child: AssessmentIntroSkeleton()));
+      return _loading;
     }
 
     // Completed session — skip the intro entirely.
     if (state.session?.status == AssessmentSessionStatus.completed ||
         state.status == AssessmentStatus.completed) {
-      _scheduleCompleteRedirect();
-      return const Scaffold(body: SizedBox.shrink());
+      _scheduleRedirect(AssessmentCompleteRoute(slug: widget.slug));
+      return _loading;
     }
 
     if (state.status == AssessmentStatus.error) {
@@ -190,7 +196,7 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
     }
 
     if (def == null) {
-      return const Scaffold(body: SafeArea(child: AssessmentIntroSkeleton()));
+      return _loading;
     }
 
     if (state.terminated) {
@@ -246,11 +252,8 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
 
     // 6. Session ready to answer — straight to the questions.
     if (session?.status == AssessmentSessionStatus.inProgress) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        context.router.replace(AssessmentSessionRoute(slug: widget.slug));
-      });
-      return const Scaffold(body: SizedBox.shrink());
+      _scheduleRedirect(AssessmentSessionRoute(slug: widget.slug));
+      return _loading;
     }
 
     // Fallback — nothing to render.
@@ -280,4 +283,8 @@ class _AssessmentIntroBodyState extends State<_AssessmentIntroBody> {
   void _goToQuestions(BuildContext context) {
     context.router.replace(AssessmentSessionRoute(slug: widget.slug));
   }
+
+  static const _loading = Scaffold(
+    body: SafeArea(child: AssessmentIntroSkeleton()),
+  );
 }

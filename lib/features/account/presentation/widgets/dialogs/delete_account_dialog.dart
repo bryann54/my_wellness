@@ -20,7 +20,7 @@ class DeleteAccountDialog {
               Text(
                 AppLocalizations.getString(
                   ctx,
-                  'settings.deleteAccountWarning',
+                  'accountActions.deleteDescription',
                 ),
               ),
               const SizedBox(height: 16),
@@ -29,8 +29,11 @@ class DeleteAccountDialog {
                 obscureText: true,
                 autofocus: true,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Current password',
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.t(
+                    ctx,
+                    'accountActions.passwordCurrent',
+                  ),
                 ),
               ),
             ],
@@ -48,7 +51,7 @@ class DeleteAccountDialog {
                   ? null
                   : () => Navigator.pop(ctx, controller.text),
               child: Text(
-                'Confirm deletion',
+                AppLocalizations.t(ctx, 'accountActions.deleteAction'),
                 style: const TextStyle(color: Colors.red),
               ),
             ),

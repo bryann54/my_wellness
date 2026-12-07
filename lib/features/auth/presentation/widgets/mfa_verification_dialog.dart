@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:my_wellness/common/widgets/shimmer_box.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
 import 'package:my_wellness/common/res/l10n.dart';
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_bloc.dart';
@@ -55,8 +56,7 @@ class _MfaVerificationDialogState extends State<MfaVerificationDialog> {
         } else if (state.status == AuthStatus.mfaExpired) {
           AppSnackbar.error(
             context,
-            state.errorMessage ??
-                AppLocalizations.getString(context, 'auth.sessionExpired'),
+            AppLocalizations.t(context, 'auth.sessionExpired'),
           );
           Navigator.of(context).pop(false);
         }
@@ -105,8 +105,9 @@ class _MfaVerificationDialogState extends State<MfaVerificationDialog> {
                     ),
                     errorText:
                         _localError ??
-                        (state.status == AuthStatus.mfaRequired
-                            ? state.errorMessage
+                        (state.status == AuthStatus.mfaRequired &&
+                                state.errorFailure != null
+                            ? localizedFailure(context, state.errorFailure!)
                             : null),
                   ),
                 ),

@@ -1,6 +1,8 @@
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:my_wellness/common/notifiers/locale_provider.dart';
 import 'package:my_wellness/common/res/app_spacing.dart';
 import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/account_section_card.dart';
@@ -44,13 +46,15 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tab = context.routeData.queryParams.optString('tab');
-    for (final section in AccountSettingsSection.values) {
-      if (section.pathValue == tab) {
-        return AccountSettingsSectionScreen(
-          key: ValueKey(section),
-          section: section,
-        );
-      }
+    if (tab != null) {
+      final section = AccountSettingsSection.values.firstWhere(
+        (section) => section.pathValue == tab,
+        orElse: () => AccountSettingsSection.profile,
+      );
+      return AccountSettingsSectionScreen(
+        key: ValueKey(section),
+        section: section,
+      );
     }
     final sections = AccountSettingsSection.values.where(
       (section) => section != AccountSettingsSection.profile,
@@ -68,9 +72,49 @@ class SettingsScreen extends StatelessWidget {
               onTap: () => context.router.root.pushPath(section.location),
             ),
           ],
+          const AccountSectionDivider(),
+          MenuItemTile(
+            icon: Icons.language_outlined,
+            title: AppLocalizations.t(context, 'settings.language'),
+            subtitle: AppLocalizations.t(context, 'settings.languageSub'),
+            onTap: () => _pickLanguage(context),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _pickLanguage(BuildContext context) async {
+    final provider = context.read<LocaleProvider>();
+    final current = provider.locale.languageCode;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              AppLocalizations.t(sheetContext, 'settings.language'),
+              style: Theme.of(sheetContext).textTheme.titleMedium,
+            ),
+            for (final (code, key) in [
+              ('en', 'language.english'),
+              ('sw', 'language.swahili'),
+            ])
+              ListTile(
+                title: Text(AppLocalizations.t(sheetContext, key)),
+                selected: code == current,
+                trailing: code == current ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(sheetContext, code),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || picked == null || picked == current) return;
+    provider.setLocale(Locale(picked));
+    context.read<AccountBloc>().add(ChangeLanguageEvent(langCode: picked));
   }
 }
 
@@ -118,9 +162,9 @@ class _AccountSettingsSectionScreenState
           AccountSettingsSection.nextOfKin => const NextOfKinPanel(),
           _ => AccountSettingsActions(
             section: switch (section) {
-              AccountSettingsSection.security => 'Security',
-              AccountSettingsSection.privacy => 'Privacy & your data',
-              _ => 'Danger zone',
+              AccountSettingsSection.security => AccountActionSection.security,
+              AccountSettingsSection.privacy => AccountActionSection.privacy,
+              _ => AccountActionSection.danger,
             },
             onReviewSessions: () => context.router.root.pushPath(
               AccountSettingsSection.danger.location,
@@ -168,10 +212,16 @@ class _ProfileDetails extends StatelessWidget {
     listener: (context, state) {
       if (ModalRoute.of(context)?.isCurrent == false) return;
       if (state.settingsStatus == AccountStatus.updated) {
-        AppSnackbar.success(context, 'Account details updated');
+        AppSnackbar.success(
+          context,
+          AppLocalizations.t(context, 'profile.detailsUpdated'),
+        );
       } else if (state.settingsStatus == AccountStatus.error &&
-          state.settingsError != null) {
-        AppSnackbar.error(context, state.settingsError!);
+          state.settingsFailure != null) {
+        AppSnackbar.error(
+          context,
+          localizedFailure(context, state.settingsFailure!),
+        );
       }
     },
     builder: (context, state) {
@@ -185,9 +235,12 @@ class _ProfileDetails extends StatelessWidget {
                 progress != null) ...[
               ProfileSectionCard(
                 icon: Icons.person_outline_rounded,
-                title: 'Your profile progress',
-                subtitle:
-                    '${progress.filled} of ${progress.total} fields · ${progress.percent}%',
+                title: AppLocalizations.t(context, 'profile.progressTitle'),
+                subtitle: AppLocalizations.t(context, 'profile.progressValue', {
+                  'filled': '${progress.filled}',
+                  'total': '${progress.total}',
+                  'percent': '${progress.percent}',
+                }),
                 children: [
                   LinearProgressIndicator(
                     value: progress.percent.clamp(0, 100) / 100,

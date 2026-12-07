@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:my_wellness/common/widgets/app_snackbar.dart';
@@ -34,21 +35,30 @@ class _AfyaConnectSyncState extends State<AfyaConnectSync> {
       );
       if (!mounted) return;
       final message = switch (response['status']) {
-        'synced' => 'Synced with AfyaConnect. Your details are now up to date.',
-        'unavailable' =>
-          "We couldn't reach AfyaConnect just now. Nothing has changed, so please try again shortly.",
-        'not_found' when alreadySynced =>
-          'AfyaConnect has no newer data right now. Your existing details are unchanged.',
-        'not_found' =>
-          "AfyaConnect doesn't have a matching record yet. If you've just registered for SHA, this can take a little time. Try again later.",
-        _ => 'Could not sync with AfyaConnect.',
+        'synced' => AppLocalizations.t(context, 'profileConnections.synced'),
+        'unavailable' => AppLocalizations.t(
+          context,
+          'profileConnections.unavailable',
+        ),
+        'not_found' when alreadySynced => AppLocalizations.t(
+          context,
+          'profileConnections.noNewData',
+        ),
+        'not_found' => AppLocalizations.t(
+          context,
+          'profileConnections.noRecord',
+        ),
+        _ => AppLocalizations.t(context, 'profileConnections.syncError'),
       };
       AppSnackbar.info(context, message);
     } catch (error) {
       if (mounted) {
         AppSnackbar.error(
           context,
-          accountActionError(error, 'Could not sync with AfyaConnect'),
+          accountActionError(
+            error,
+            AppLocalizations.t(context, 'profileConnections.syncRequestError'),
+          ),
         );
       }
     } finally {
@@ -76,12 +86,19 @@ class _AfyaConnectSyncState extends State<AfyaConnectSync> {
       final synced = status['already_synced'] == true;
       final localizations = MaterialLocalizations.of(context);
       final subtitle = next != null
-          ? 'You can sync again on ${localizations.formatFullDate(next)} at ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(next))}.'
+          ? AppLocalizations.t(context, 'profileConnections.nextSync', {
+              'date': localizations.formatFullDate(next),
+              'time': localizations.formatTimeOfDay(
+                TimeOfDay.fromDateTime(next),
+              ),
+            })
           : synced
-          ? 'Keep your dependants, phone number and address current.'
-          : "No Client Registry record found yet. Try again if you've just registered for SHA.";
+          ? AppLocalizations.t(context, 'profileConnections.syncInfo')
+          : AppLocalizations.t(context, 'profileConnections.registryEmpty');
       return ListTile(
-        title: const Text('AfyaConnect sync'),
+        title: Text(
+          AppLocalizations.t(context, 'profileConnections.afyaConnect'),
+        ),
         subtitle: Text(subtitle),
         trailing: TextButton(
           onPressed: _busy || status['can_resync'] != true
@@ -89,10 +106,10 @@ class _AfyaConnectSyncState extends State<AfyaConnectSync> {
               : () => _sync(synced),
           child: Text(
             _busy
-                ? 'Syncing…'
+                ? AppLocalizations.t(context, 'profileConnections.syncing')
                 : synced
-                ? 'Refresh'
-                : 'Sync',
+                ? AppLocalizations.t(context, 'profileConnections.refresh')
+                : AppLocalizations.t(context, 'profileConnections.sync'),
           ),
         ),
       );
@@ -132,7 +149,10 @@ class _ShaCoverageState extends State<ShaCoverage> {
       if (mounted) {
         AppSnackbar.error(
           context,
-          accountActionError(error, 'Could not check SHA eligibility'),
+          accountActionError(
+            error,
+            AppLocalizations.t(context, 'profileConnections.shaError'),
+          ),
         );
       }
     } finally {
@@ -152,36 +172,65 @@ class _ShaCoverageState extends State<ShaCoverage> {
         : '${id.substring(0, 2)}••••${id.substring(id.length - 2)}';
     final schemes =
         (_result?['schemes'] as List?)?.whereType<Map>() ?? const <Map>[];
-    final number = profile.shaNumber.isEmpty
-        ? ''
-        : ' SHA number: ${profile.shaNumber}.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('SHA coverage'),
+        Text(AppLocalizations.t(context, 'profileConnections.shaCoverage')),
         Text(
-          'Check your Social Health Authority (SHA) coverage using the National ID on file.$number',
+          AppLocalizations.t(context, 'profileConnections.shaCoverageIntro'),
         ),
+        if (profile.shaNumber.isNotEmpty)
+          Text(
+            AppLocalizations.t(context, 'profileConnections.shaNumber', {
+              'number': profile.shaNumber,
+            }),
+          ),
         if (profile.shaEligibilityCheckable) ...[
           OutlinedButton(
             onPressed: _busy ? null : _check,
-            child: Text(_busy ? 'Checking…' : 'Check SHA eligibility'),
+            child: Text(
+              _busy
+                  ? AppLocalizations.t(context, 'profileConnections.checking')
+                  : AppLocalizations.t(context, 'profileConnections.check'),
+            ),
           ),
-          Text('National ID on file: $masked'),
+          Text(
+            AppLocalizations.t(context, 'profileConnections.onFile', {
+              'id': masked,
+            }),
+          ),
         ] else ...[
           if (id.isNotEmpty &&
               profile.shaBeneficiaryIdType.isNotEmpty &&
               profile.shaBeneficiaryIdType != 'national_id')
             Text(
-              'Your account has a ${profile.shaBeneficiaryIdType} on file, but eligibility checks only work with a National ID. Enter one below to enable this.',
+              AppLocalizations.t(context, 'profileConnections.differentId', {
+                'type': switch (profile.shaBeneficiaryIdType) {
+                  'passport' => AppLocalizations.t(
+                    context,
+                    'identityUpdate.passport',
+                  ),
+                  'maisha_card' => AppLocalizations.t(
+                    context,
+                    'identityUpdate.maishaCard',
+                  ),
+                  _ => profile.shaBeneficiaryIdType,
+                },
+              }),
             ),
           TextField(
             controller: _id,
             enabled: !saving,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'National ID number',
-              hintText: 'e.g. 12345678',
+            decoration: InputDecoration(
+              labelText: AppLocalizations.t(
+                context,
+                'profileConnections.nationalIdNumber',
+              ),
+              hintText: AppLocalizations.t(
+                context,
+                'profileConnections.idExample',
+              ),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -199,21 +248,28 @@ class _ShaCoverageState extends State<ShaCoverage> {
                       ),
                     );
                   },
-            child: Text(saving ? 'Saving…' : 'Save'),
+            child: Text(
+              saving
+                  ? AppLocalizations.t(context, 'profileConnections.saving')
+                  : AppLocalizations.t(context, 'profileConnections.save'),
+            ),
           ),
         ],
         if (_result != null) ...[
           if (schemes.isEmpty)
             Text(
               _result!['statusDesc']?.toString() ??
-                  'SHA returned no coverage details.',
+                  AppLocalizations.t(
+                    context,
+                    'profileConnections.coverageEmpty',
+                  ),
             ),
           for (final scheme in schemes)
             Text(
               [
                     scheme['schemeName'],
                     if (scheme['covered'] == true)
-                      'Covered'
+                      AppLocalizations.t(context, 'profileConnections.covered')
                     else ...[
                       scheme['message'],
                       scheme['possibleSolution'],
@@ -224,7 +280,11 @@ class _ShaCoverageState extends State<ShaCoverage> {
                   .join(' · '),
             ),
           if ((_result!['memberCrNumber']?.toString() ?? '').isNotEmpty)
-            Text("Member CR number: ${_result!['memberCrNumber']}"),
+            Text(
+              AppLocalizations.t(context, 'profileConnections.memberCrNumber', {
+                'number': _result!['memberCrNumber'].toString(),
+              }),
+            ),
         ],
       ],
     );

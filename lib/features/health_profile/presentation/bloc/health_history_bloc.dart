@@ -10,21 +10,18 @@ import 'package:my_wellness/features/health_profile/domain/usecases/get_health_h
 part 'health_history_event.dart';
 part 'health_history_state.dart';
 
-@lazySingleton
+@injectable
 class HealthHistoryBloc extends Bloc<HealthHistoryEvent, HealthHistoryState> {
   HealthHistoryBloc(this._getHistory) : super(const HealthHistoryState()) {
     on<LoadHealthHistoryEvent>(_load, transformer: restartable());
-    on<ClearHealthHistoryEvent>(_clear);
   }
 
   final GetHealthHistoryUseCase _getHistory;
-  int _generation = 0;
 
   Future<void> _load(
     LoadHealthHistoryEvent event,
     Emitter<HealthHistoryState> emit,
   ) async {
-    final generation = _generation;
     final silent = event.silent && state.history != null;
     emit(
       state.copyWith(
@@ -34,7 +31,7 @@ class HealthHistoryBloc extends Bloc<HealthHistoryEvent, HealthHistoryState> {
       ),
     );
     final result = await _getHistory(NoParams());
-    if (generation != _generation) return;
+    if (emit.isDone) return;
     result.fold(
       (failure) => emit(
         state.copyWith(
@@ -54,10 +51,5 @@ class HealthHistoryBloc extends Bloc<HealthHistoryEvent, HealthHistoryState> {
         ),
       ),
     );
-  }
-
-  void _clear(ClearHealthHistoryEvent event, Emitter<HealthHistoryState> emit) {
-    _generation++;
-    emit(const HealthHistoryState());
   }
 }

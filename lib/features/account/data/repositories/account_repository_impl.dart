@@ -42,8 +42,8 @@ class AccountRepositoryImpl implements AccountRepository {
     try {
       await _local.cacheLanguage(code);
       return Right(NoParams());
-    } catch (e) {
-      return Left(GeneralFailure(error: e.toString()));
+    } on Exception {
+      return const Left(CacheFailure());
     }
   }
 
@@ -79,10 +79,12 @@ class AccountRepositoryImpl implements AccountRepository {
 
   Failure _mapExceptionToFailure(Exception e) {
     if (e is UnauthorizedException) return const UnauthorizedFailure();
-    if (e is ValidationException) return ValidationFailure(error: e.message);
+    if (e is ValidationException && e.responseMessage != null) {
+      return ValidationFailure(error: e.responseMessage!);
+    }
     if (e is NotFoundException) return NotFoundFailure(error: e.message);
     if (e is NetworkException) return const NetworkFailure();
     if (e is ServerException) return const ServerFailure();
-    return GeneralFailure(error: e.toString());
+    return const ServerFailure();
   }
 }

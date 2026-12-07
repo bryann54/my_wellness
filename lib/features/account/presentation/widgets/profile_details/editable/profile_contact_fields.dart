@@ -37,15 +37,23 @@ class _ProfileContactFieldsState extends State<ProfileContactFields> {
     try {
       await remote.requestContactVerification(channel);
       if (!mounted) return;
-      AppSnackbar.success(context, 'Verification code sent');
+      AppSnackbar.success(
+        context,
+        AppLocalizations.t(context, 'profileContact.sent'),
+      );
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (_) => AccountInputDialog(
-          title: 'Verify $channel',
-          description: 'Enter the 6-digit code we just sent',
-          fields: const ['Verification code'],
-          actionLabel: 'Confirm',
-          busyLabel: 'Verifying…',
+          title: AppLocalizations.t(
+            context,
+            channel == 'email'
+                ? 'profileContact.verifyEmail'
+                : 'profileContact.verifyPhone',
+          ),
+          description: AppLocalizations.t(context, 'profileContact.codePrompt'),
+          fields: [AppLocalizations.t(context, 'profileContact.code')],
+          actionLabel: AppLocalizations.t(context, 'profileContact.confirm'),
+          busyLabel: AppLocalizations.t(context, 'profileContact.verifying'),
           codeOnly: true,
           enabled: (values) => values.single.length == 6,
           submit: (values) =>
@@ -55,14 +63,19 @@ class _ProfileContactFieldsState extends State<ProfileContactFields> {
       if (!mounted || confirmed != true) return;
       AppSnackbar.success(
         context,
-        channel == 'email' ? 'Email verified' : 'Phone verified',
+        channel == 'email'
+            ? AppLocalizations.t(context, 'profileContact.emailVerified')
+            : AppLocalizations.t(context, 'profileContact.phoneVerified'),
       );
       context.read<AccountBloc>().add(const FetchProfileEvent(raw: true));
     } catch (error) {
       if (mounted) {
         AppSnackbar.error(
           context,
-          accountActionError(error, 'Could not send verification code'),
+          accountActionError(
+            error,
+            AppLocalizations.t(context, 'profileContact.sendError'),
+          ),
         );
       }
     } finally {
@@ -75,6 +88,10 @@ class _ProfileContactFieldsState extends State<ProfileContactFields> {
     final theme = Theme.of(context);
     final profile = widget.profile;
     final differsFromContact = !email && destination != profile.phone.trim();
+    final status = AppLocalizations.t(
+      context,
+      verified ? 'profileContact.verified' : 'profileContact.unverified',
+    );
     return ListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
@@ -86,15 +103,17 @@ class _ProfileContactFieldsState extends State<ProfileContactFields> {
         size: 20,
       ),
       title: Text(
-        email ? 'Email verification' : 'Phone verification',
+        email
+            ? AppLocalizations.t(context, 'profileContact.emailVerification')
+            : AppLocalizations.t(context, 'profileContact.phoneVerification'),
         style: theme.textTheme.labelLarge,
       ),
       subtitle: Text(
         destination.isEmpty
             ? email
-                  ? 'No email added'
-                  : 'No phone number added'
-            : '${differsFromContact ? '$destination · ' : ''}${verified ? "Verified" : "Not verified"}',
+                  ? AppLocalizations.t(context, 'profileContact.emailEmpty')
+                  : AppLocalizations.t(context, 'profileContact.phoneEmpty')
+            : '${differsFromContact ? '$destination · ' : ''}$status',
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -102,7 +121,7 @@ class _ProfileContactFieldsState extends State<ProfileContactFields> {
       trailing: widget.profile.pendingContactVerifications.contains(channel)
           ? TextButton(
               onPressed: _verifying ? null : () => _verify(channel),
-              child: const Text('Verify'),
+              child: Text(AppLocalizations.t(context, 'profileContact.verify')),
             )
           : null,
     );
@@ -118,12 +137,15 @@ class _ProfileContactFieldsState extends State<ProfileContactFields> {
         if (profile.email.isEmpty)
           SoftInput(
             controller: widget.emailController,
-            label: 'Email address',
-            hint: 'you@example.com',
+            label: AppLocalizations.t(context, 'profileContact.emailAddress'),
+            hint: AppLocalizations.t(context, 'profileContact.emailHint'),
             keyboardType: TextInputType.emailAddress,
           )
         else
-          ProfileReadOnlyRow(label: 'Email address', value: profile.email),
+          ProfileReadOnlyRow(
+            label: AppLocalizations.t(context, 'profileContact.emailAddress'),
+            value: profile.email,
+          ),
         const SizedBox(height: 12),
         SoftInput(
           controller: widget.phoneController,
@@ -133,10 +155,7 @@ class _ProfileContactFieldsState extends State<ProfileContactFields> {
           inputFormatters: [LengthLimitingTextInputFormatter(20)],
         ),
         if (profile.email.isEmpty)
-          const Text(
-            "A contact email for reports and notifications. You'll keep signing "
-            "in with your phone number and password; adding this doesn't change that.",
-          ),
+          Text(AppLocalizations.t(context, 'profileContact.emailNote')),
         const SizedBox(height: AppSpacing.sm),
         const Divider(height: 1),
         _verificationRow('email', profile.email, profile.emailVerified),
@@ -145,7 +164,7 @@ class _ProfileContactFieldsState extends State<ProfileContactFields> {
         if (profile.pendingContactVerifications.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Verification helps us keep your account secure.',
+            AppLocalizations.t(context, 'profileContact.secureNote'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

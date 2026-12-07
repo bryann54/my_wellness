@@ -30,9 +30,8 @@ class VerifiedIdentitySection extends StatelessWidget {
         : '${id.substring(0, 2)}••••${id.substring(id.length - 2)}';
     return ProfileSectionCard(
       icon: Icons.verified_user_outlined,
-      title: 'Identity details',
-      subtitle:
-          "Your name, gender and date of birth come from your National ID, Maisha Card or passport.",
+      title: AppLocalizations.t(context, 'profileIdentity.heading'),
+      subtitle: AppLocalizations.t(context, 'profileIdentity.info'),
       children: [
         ProfileReadOnlyRow(
           label: AppLocalizations.getString(context, 'profile.fullName'),
@@ -60,12 +59,25 @@ class VerifiedIdentitySection extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         ProfileReadOnlyRow(
           label: profile.nationalIdType == 'passport'
-              ? 'Passport number (${issuingCountry ?? profile.nationalIdCountry})'
-              : 'National ID / Maisha number',
-          value: verified ? masked : 'Not provided',
+              ? AppLocalizations.t(
+                  context,
+                  'profileIdentity.passportWithCountry',
+                  {'country': issuingCountry ?? profile.nationalIdCountry},
+                )
+              : AppLocalizations.t(
+                  context,
+                  'profileIdentity.nationalIdOrMaisha',
+                ),
+          value: verified
+              ? masked
+              : AppLocalizations.t(context, 'profileIdentity.notProvided'),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(verified ? 'Identity verified' : 'Identity not verified'),
+        Text(
+          verified
+              ? AppLocalizations.t(context, 'profileIdentity.verified')
+              : AppLocalizations.t(context, 'profileIdentity.unverified'),
+        ),
         if (!verified)
           AppPrimaryButton(
             onPressed: () => UpdateIdentitySheet.show(context),

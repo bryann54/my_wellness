@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/res/l10n.dart';
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:my_wellness/common/widgets/custom_alert_dialog.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:my_wellness/features/auth/presentation/bloc/auth_state.dart';
@@ -41,11 +42,9 @@ class GlobalErrorListener extends StatelessWidget {
           listener: (context, state) {
             _showError(
               context,
-              state.errorMessage ??
-                  AppLocalizations.getString(
-                    context,
-                    'auth.authenticationError',
-                  ),
+              state.errorFailure == null
+                  ? AppLocalizations.t(context, 'auth.authenticationError')
+                  : localizedFailure(context, state.errorFailure!),
             );
           },
         ),

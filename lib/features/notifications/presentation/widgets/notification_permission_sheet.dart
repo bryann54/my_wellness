@@ -1,3 +1,5 @@
+import 'package:my_wellness/core/errors/failures.dart';
+import 'package:my_wellness/common/res/localized_failure.dart';
 import 'package:flutter/material.dart';
 import 'package:my_wellness/common/widgets/shimmer_box.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -177,7 +179,11 @@ class NotificationPermissionSheet extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            state.preferencesError!,
+                            localizedFailure(
+                              context,
+                              state.preferencesError!,
+                              fallbackKey: 'notificationCopy.loadError',
+                            ),
                             style: TextStyle(color: cs.error),
                           ),
                           TextButton(
@@ -210,7 +216,15 @@ class NotificationPermissionSheet extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.sm),
                         child: Text(
-                          state.preferencesError!,
+                          localizedFailure(
+                            context,
+                            state.preferencesError!,
+                            fallbackKey: switch (state.preferencesError) {
+                              ValidationFailure(code: 'required_channel') =>
+                                'notificationCopy.requiredChannel',
+                              _ => 'notificationCopy.saveError',
+                            },
+                          ),
                           style: TextStyle(color: cs.error),
                         ),
                       ),
@@ -288,9 +302,9 @@ class _PreferenceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final channels = [
-      (NotificationChannel.push, 'Push', preference.push),
-      (NotificationChannel.email, 'Email', preference.email),
-      (NotificationChannel.sms, 'SMS', preference.sms),
+      (NotificationChannel.push, 'notificationCopy.push', preference.push),
+      (NotificationChannel.email, 'notificationCopy.email', preference.email),
+      (NotificationChannel.sms, 'notificationCopy.sms', preference.sms),
     ];
 
     return Card(
@@ -316,7 +330,10 @@ class _PreferenceCard extends StatelessWidget {
                               : null,
                           visualDensity: VisualDensity.compact,
                         ),
-                        Text(label, style: theme.textTheme.labelSmall),
+                        Text(
+                          AppLocalizations.t(context, label),
+                          style: theme.textTheme.labelSmall,
+                        ),
                       ],
                     ),
                   ),

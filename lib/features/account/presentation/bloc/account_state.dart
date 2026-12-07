@@ -20,9 +20,9 @@ class AccountState extends Equatable {
   /// The unmasked account-settings snapshot, separate from the vitals profile.
   final HealthProfile? settingsProfile;
   final AccountStatus settingsStatus;
-  final String? settingsError;
-  final String? errorMessage;
-  final String? successMessage;
+  final Failure? settingsFailure;
+  final Failure? errorFailure;
+  final String? successMessageKey;
   final String currentLang;
 
   const AccountState({
@@ -30,9 +30,9 @@ class AccountState extends Equatable {
     this.profile,
     this.settingsProfile,
     this.settingsStatus = AccountStatus.initial,
-    this.settingsError,
-    this.errorMessage,
-    this.successMessage,
+    this.settingsFailure,
+    this.errorFailure,
+    this.successMessageKey,
     this.currentLang = 'en',
   });
 
@@ -41,10 +41,10 @@ class AccountState extends Equatable {
     HealthProfile? profile,
     HealthProfile? settingsProfile,
     AccountStatus? settingsStatus,
-    String? settingsError,
-    bool clearSettingsError = false,
-    String? errorMessage,
-    String? successMessage,
+    Failure? settingsFailure,
+    bool clearSettingsFailure = false,
+    Failure? errorFailure,
+    String? successMessageKey,
     String? currentLang,
     bool clearError = false,
     bool clearSuccess = false,
@@ -54,13 +54,13 @@ class AccountState extends Equatable {
       profile: profile ?? this.profile,
       settingsProfile: settingsProfile ?? this.settingsProfile,
       settingsStatus: settingsStatus ?? this.settingsStatus,
-      settingsError: clearSettingsError
+      settingsFailure: clearSettingsFailure
           ? null
-          : (settingsError ?? this.settingsError),
-      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
-      successMessage: clearSuccess
+          : (settingsFailure ?? this.settingsFailure),
+      errorFailure: clearError ? null : (errorFailure ?? this.errorFailure),
+      successMessageKey: clearSuccess
           ? null
-          : (successMessage ?? this.successMessage),
+          : (successMessageKey ?? this.successMessageKey),
       currentLang: currentLang ?? this.currentLang,
     );
   }
@@ -71,9 +71,9 @@ class AccountState extends Equatable {
     profile,
     settingsProfile,
     settingsStatus,
-    settingsError,
-    errorMessage,
-    successMessage,
+    settingsFailure,
+    errorFailure,
+    successMessageKey,
     currentLang,
   ];
 }

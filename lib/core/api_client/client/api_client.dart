@@ -1,11 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:injectable/injectable.dart';
 import 'package:my_wellness/core/api_client/interceptors/auth_interceptor.dart';
-import 'package:my_wellness/core/api_client/interceptors/logging_interceptor.dart';
 import 'package:my_wellness/core/errors/exceptions.dart';
 
 @lazySingleton
@@ -37,10 +36,7 @@ class ApiClient {
           },
         ),
       ) {
-    _dio.interceptors.addAll([
-      if (kDebugMode) DioLogInterceptor(),
-      authInterceptor,
-    ]);
+    authInterceptor.attach(_dio);
   }
 
   Future<T> get<T>({
@@ -147,6 +143,7 @@ class ApiClient {
     return switch (e.response?.statusCode) {
       400 => ValidationException(
         message ?? 'Invalid request',
+        responseMessage: message,
         code: _extractCode(data),
         details: _extractDetails(data),
       ),
@@ -157,7 +154,7 @@ class ApiClient {
       ),
       404 => NotFoundException(message ?? 'Resource not found'),
       409 => ConflictException(message: message ?? 'Conflict occurred'),
-      _ => ServerException(message ?? 'Something went wrong'),
+      _ => ServerException.fromResponse(message),
     };
   }
 
@@ -194,13 +191,13 @@ class ApiClient {
     // dedicated human-readable message. Never concatenate those destinations
     // into the text shown to the user.
     final explicitMessage = body['message'];
-    if (explicitMessage is String && explicitMessage.isNotEmpty) {
+    if (explicitMessage is String && explicitMessage.trim().isNotEmpty) {
       return explicitMessage;
     }
 
     // Case 1: top-level detail string.
     final detail = body['detail'];
-    if (detail is String && detail.isNotEmpty) return detail;
+    if (detail is String && detail.trim().isNotEmpty) return detail;
 
     // Case 3: nested detail map — recurse.
     if (detail is Map) {
@@ -211,11 +208,26 @@ class ApiClient {
     // Case 2: field → list-of-strings, joined into one message.
     final parts = <String>[];
     for (final entry in body.entries) {
-      if (entry.key == 'status_code') continue;
+      if (const {
+            'code',
+            'status',
+            'status_code',
+            'email',
+            'phone',
+            'destination',
+            'identifier',
+          }.contains(entry.key) &&
+          entry.value is! List) {
+        continue;
+      }
       final v = entry.value;
-      if (v is List && v.isNotEmpty) {
-        parts.add(v.first.toString());
-      } else if (v is String && v.isNotEmpty) {
+      if (v is List) {
+        final firstMessage = v
+            .whereType<String>()
+            .where((item) => item.trim().isNotEmpty)
+            .firstOrNull;
+        if (firstMessage != null) parts.add(firstMessage);
+      } else if (v is String && v.trim().isNotEmpty) {
         parts.add(v);
       } else if (v is Map) {
         final nested = _extractMessage(v);

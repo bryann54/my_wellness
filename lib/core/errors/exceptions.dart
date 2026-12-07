@@ -2,7 +2,10 @@
 
 class ServerException implements Exception {
   final String? message;
-  ServerException([this.message]);
+  final String? responseMessage;
+  ServerException([this.message]) : responseMessage = null;
+  ServerException.fromResponse(this.responseMessage)
+    : message = responseMessage ?? 'Something went wrong';
 }
 
 class CacheException implements Exception {
@@ -32,10 +35,16 @@ class ClientException implements Exception {
 
 class ValidationException implements Exception {
   final String message;
+  final String? responseMessage;
   final String? code;
   final Map<String, dynamic>? details;
 
-  ValidationException(this.message, {this.code, this.details});
+  ValidationException(
+    this.message, {
+    this.responseMessage,
+    this.code,
+    this.details,
+  });
 }
 
 class ConflictException implements Exception {

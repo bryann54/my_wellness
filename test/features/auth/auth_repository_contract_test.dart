@@ -226,7 +226,7 @@ void main() {
 
       expect(state.pendingSignup?.channel, SignupChannel.email);
       expect(state.pendingSignup?.destination, 'member@example.com');
-      expect(state.errorMessage, isNull);
+      expect(state.errorFailure, isNull);
     });
 
     test('expired MFA clears the challenge and returns mfaExpired', () async {
@@ -253,7 +253,14 @@ void main() {
       final state = await expired;
 
       expect(state.mfaToken, isNull);
-      expect(state.errorMessage, contains('expired'));
+      expect(
+        state.errorFailure,
+        isA<ValidationFailure>().having(
+          (failure) => failure.code,
+          'code',
+          'mfa_expired',
+        ),
+      );
     });
 
     testWidgets('MFA dialog enforces exact authenticator and backup formats', (

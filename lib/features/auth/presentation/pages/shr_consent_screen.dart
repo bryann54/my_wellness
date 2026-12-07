@@ -133,7 +133,12 @@ class _ShrConsentScreenState extends State<ShrConsentScreen> {
     try {
       await action();
     } on ValidationException catch (error) {
-      if (mounted) AppSnackbar.error(context, error.message);
+      if (mounted) {
+        AppSnackbar.error(
+          context,
+          error.responseMessage ?? AppLocalizations.t(context, 'shr.dhaError'),
+        );
+      }
     } on Exception {
       if (mounted) {
         AppSnackbar.error(

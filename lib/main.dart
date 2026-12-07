@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:my_wellness/common/helpers/app_router.dart';
+import 'package:my_wellness/common/helpers/app_router.gr.dart';
 import 'package:my_wellness/common/notifiers/locale_provider.dart';
 import 'package:my_wellness/common/notifiers/theme_provider.dart';
 import 'package:my_wellness/common/res/app_theme.dart';
 import 'package:my_wellness/common/res/l10n.dart';
 import 'package:my_wellness/common/widgets/global_bloc_observer.dart';
 import 'package:my_wellness/core/di/injector.dart';
+import 'package:my_wellness/core/api_client/interceptors/auth_interceptor.dart';
 import 'package:my_wellness/features/account/presentation/bloc/account_bloc.dart';
 import 'package:my_wellness/features/appointments/presentation/bloc/appointments_bloc.dart';
 import 'package:my_wellness/features/app_lock/presentation/bloc/app_lock_bloc.dart';
@@ -102,9 +106,24 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   static final _appRouter = AppRouter();
+  late final _routerConfig = _appRouter.config();
+  late final StreamSubscription<void> _sessionInvalidation;
+
+  @override
+  void initState() {
+    super.initState();
+    _sessionInvalidation = getIt<AuthInterceptor>().sessionInvalidated.listen((
+      _,
+    ) {
+      if (!mounted) return;
+      context.read<AuthBloc>().add(const SessionInvalidatedEvent());
+      _appRouter.replaceAll([const LoginRoute()]);
+    });
+  }
 
   @override
   void dispose() {
+    _sessionInvalidation.cancel();
     getIt<NotificationService>().dispose();
     super.dispose();
   }
@@ -128,7 +147,7 @@ class _MyAppState extends State<MyApp> {
       child: MaterialApp.router(
         title: AppLocalizations.getString(context, 'appName'),
         debugShowCheckedModeBanner: false,
-        routerConfig: _appRouter.config(),
+        routerConfig: _routerConfig,
         builder: (context, child) {
           if (child == null) return const SizedBox.shrink();
           return BlocListener<AuthBloc, AuthState>(

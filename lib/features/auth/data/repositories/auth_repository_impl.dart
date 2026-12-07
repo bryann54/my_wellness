@@ -55,7 +55,7 @@ class AuthRepositoryImpl implements AuthRepository {
               pendingSignup: SignupPendingEntity(
                 channel: SignupChannel.email,
                 destination: email,
-                message: e.message,
+                message: e.responseMessage,
               ),
             ),
           );
@@ -69,13 +69,15 @@ class AuthRepositoryImpl implements AuthRepository {
               pendingSignup: SignupPendingEntity(
                 channel: SignupChannel.phone,
                 destination: phone,
-                message: e.message,
+                message: e.responseMessage,
               ),
             ),
           );
         }
       }
-      return Left(ValidationFailure(error: e.message));
+      return Left(
+        ValidationFailure(error: e.responseMessage ?? '', code: e.code),
+      );
     } on UnauthorizedException {
       return const Left(UnauthorizedFailure());
     } on ServerException catch (e) {
@@ -102,7 +104,9 @@ class AuthRepositoryImpl implements AuthRepository {
       await _saveSession(session);
       return Right(session.toEntity());
     } on ValidationException catch (e) {
-      return Left(ValidationFailure(error: e.message, code: e.code));
+      return Left(
+        ValidationFailure(error: e.responseMessage ?? '', code: e.code),
+      );
     } on NetworkException {
       return const Left(NetworkFailure());
     } on Exception catch (e) {
@@ -122,7 +126,9 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       return Right(model.toEntity());
     } on ValidationException catch (e) {
-      return Left(ValidationFailure(error: e.message));
+      return Left(
+        ValidationFailure(error: e.responseMessage ?? '', code: e.code),
+      );
     } on ServerException catch (e) {
       return Left(GeneralFailure(error: e.message ?? 'Verification failed'));
     } catch (e) {
@@ -155,9 +161,11 @@ class AuthRepositoryImpl implements AuthRepository {
 
       return Right(SignupResultEntity(pending: pendingEntity));
     } on ValidationException catch (e) {
-      return Left(ValidationFailure(error: e.message));
-    } on NetworkException catch (e) {
-      return Left(GeneralFailure(error: e.message ?? 'Network error'));
+      return Left(
+        ValidationFailure(error: e.responseMessage ?? '', code: e.code),
+      );
+    } on NetworkException {
+      return const Left(NetworkFailure());
     } on ServerException catch (e) {
       return Left(GeneralFailure(error: e.message ?? 'Server error'));
     } catch (e) {
@@ -178,7 +186,9 @@ class AuthRepositoryImpl implements AuthRepository {
       await _saveSession(session);
       return Right(session.toEntity());
     } on ValidationException catch (e) {
-      return Left(ValidationFailure(error: e.message));
+      return Left(
+        ValidationFailure(error: e.responseMessage ?? '', code: e.code),
+      );
     } catch (e) {
       return Left(GeneralFailure(error: e.toString()));
     }
@@ -197,7 +207,9 @@ class AuthRepositoryImpl implements AuthRepository {
       await _saveSession(session);
       return Right(session.toEntity());
     } on ValidationException catch (e) {
-      return Left(ValidationFailure(error: e.message));
+      return Left(
+        ValidationFailure(error: e.responseMessage ?? '', code: e.code),
+      );
     } catch (e) {
       return Left(GeneralFailure(error: e.toString()));
     }
@@ -272,7 +284,9 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       return const Right(null);
     } on ValidationException catch (e) {
-      return Left(ValidationFailure(error: e.message));
+      return Left(
+        ValidationFailure(error: e.responseMessage ?? '', code: e.code),
+      );
     } catch (e) {
       return Left(GeneralFailure(error: e.toString()));
     }
@@ -292,7 +306,9 @@ class AuthRepositoryImpl implements AuthRepository {
       );
       return const Right(null);
     } on ValidationException catch (e) {
-      return Left(ValidationFailure(error: e.message));
+      return Left(
+        ValidationFailure(error: e.responseMessage ?? '', code: e.code),
+      );
     } catch (e) {
       return Left(GeneralFailure(error: e.toString()));
     }

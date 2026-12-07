@@ -1,3 +1,4 @@
+import 'package:my_wellness/common/res/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:my_wellness/common/res/app_spacing.dart';
@@ -20,42 +21,42 @@ class ProfileOccupationFields extends StatefulWidget {
 }
 
 class _ProfileOccupationFieldsState extends State<ProfileOccupationFields> {
-  static const _careers = [
-    'Teacher',
-    'Nurse',
-    'Doctor',
-    'Clinical Officer',
-    'Pharmacist',
-    'Farmer',
-    'Driver',
-    'Boda Boda Rider',
-    'Shopkeeper / Trader',
-    'Accountant',
-    'Engineer',
-    'Software Developer / IT',
-    'Police Officer',
-    'Civil Servant',
-    'Mechanic',
-    'Electrician',
-    'Tailor',
-    'Hairdresser / Barber',
-    'Construction Worker',
-    'Security Guard',
-    'Sales / Marketing',
-    'Domestic Worker',
-    'Lawyer',
-    'Banker',
-    'Social Worker',
-    'Journalist / Media',
-    'Artisan / Fundi',
-    'Casual Laborer',
-    'Entrepreneur / Business Owner',
-    'Other',
-  ];
+  static const _careers = {
+    'Teacher': 'occupationOptions.teacher',
+    'Nurse': 'occupationOptions.nurse',
+    'Doctor': 'occupationOptions.doctor',
+    'Clinical Officer': 'occupationOptions.clinicalOfficer',
+    'Pharmacist': 'occupationOptions.pharmacist',
+    'Farmer': 'occupationOptions.farmer',
+    'Driver': 'occupationOptions.driver',
+    'Boda Boda Rider': 'occupationOptions.bodaRider',
+    'Shopkeeper / Trader': 'occupationOptions.trader',
+    'Accountant': 'occupationOptions.accountant',
+    'Engineer': 'occupationOptions.engineer',
+    'Software Developer / IT': 'occupationOptions.it',
+    'Police Officer': 'occupationOptions.police',
+    'Civil Servant': 'occupationOptions.civilServant',
+    'Mechanic': 'occupationOptions.mechanic',
+    'Electrician': 'occupationOptions.electrician',
+    'Tailor': 'occupationOptions.tailor',
+    'Hairdresser / Barber': 'occupationOptions.hairdresser',
+    'Construction Worker': 'occupationOptions.construction',
+    'Security Guard': 'occupationOptions.security',
+    'Sales / Marketing': 'occupationOptions.sales',
+    'Domestic Worker': 'occupationOptions.domestic',
+    'Lawyer': 'occupationOptions.lawyer',
+    'Banker': 'occupationOptions.banker',
+    'Social Worker': 'occupationOptions.socialWorker',
+    'Journalist / Media': 'occupationOptions.journalist',
+    'Artisan / Fundi': 'occupationOptions.artisan',
+    'Casual Laborer': 'occupationOptions.casual',
+    'Entrepreneur / Business Owner': 'occupationOptions.entrepreneur',
+    'Other': 'occupationOptions.other',
+  };
 
   late String? _selection = widget.profile.occupation.isEmpty
       ? null
-      : _careers.contains(widget.profile.occupation)
+      : _careers.containsKey(widget.profile.occupation)
       ? widget.profile.occupation
       : 'Other';
 
@@ -65,17 +66,20 @@ class _ProfileOccupationFieldsState extends State<ProfileOccupationFields> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownMenu<String>(
-          key: ValueKey(_selection),
-          label: const Text('Occupation'),
-          hintText: 'Select your occupation or current role',
+          key: ValueKey((_selection, Localizations.localeOf(context))),
+          label: Text(AppLocalizations.t(context, 'profileOccupation.label')),
+          hintText: AppLocalizations.t(context, 'profileOccupation.hint'),
           menuHeight: 320,
           initialSelection: _selection,
           enableFilter: true,
           requestFocusOnTap: true,
           expandedInsets: EdgeInsets.zero,
           dropdownMenuEntries: [
-            for (final career in _careers)
-              DropdownMenuEntry(value: career, label: career),
+            for (final career in _careers.entries)
+              DropdownMenuEntry(
+                value: career.key,
+                label: AppLocalizations.t(context, career.value),
+              ),
           ],
           onSelected: (career) => setState(() {
             _selection = career;
@@ -87,8 +91,8 @@ class _ProfileOccupationFieldsState extends State<ProfileOccupationFields> {
         if (_selection == 'Other')
           SoftInput(
             controller: widget.occupationController,
-            label: 'Please specify (optional)',
-            hint: 'Your role',
+            label: AppLocalizations.t(context, 'profileOccupation.specify'),
+            hint: AppLocalizations.t(context, 'profileOccupation.role'),
             inputFormatters: [LengthLimitingTextInputFormatter(100)],
           ),
         if (_selection != null)
@@ -97,22 +101,20 @@ class _ProfileOccupationFieldsState extends State<ProfileOccupationFields> {
               _selection = null;
               widget.occupationController.clear();
             }),
-            child: const Text('Clear occupation'),
+            child: Text(AppLocalizations.t(context, 'profileOccupation.clear')),
           ),
         const SizedBox(height: AppSpacing.sm),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
           title: Text(
-            'Occupation-informed support',
+            AppLocalizations.t(context, 'profileOccupation.support'),
             style: Theme.of(context).textTheme.labelLarge,
           ),
-          subtitle: const Text('Coming soon'),
+          subtitle: Text(AppLocalizations.t(context, 'profileOccupation.soon')),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text(
-              'A future update may use this choice to offer relevant optional questions and guidance about work or daily-life stressors. Your occupation will not change the validated PHQ-9, GAD-7 or PSS-4 scoring.',
-            ),
+          children: [
+            Text(AppLocalizations.t(context, 'profileOccupation.info')),
           ],
         ),
       ],

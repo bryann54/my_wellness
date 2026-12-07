@@ -16,8 +16,9 @@ class MyHealthScreen extends StatelessWidget {
   const MyHealthScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(
-    value: getIt<HealthHistoryBloc>(),
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) =>
+        getIt<HealthHistoryBloc>()..add(const LoadHealthHistoryEvent()),
     child: const _HealthHistoryView(),
   );
 }
@@ -34,15 +35,6 @@ class _HealthHistoryViewState extends State<_HealthHistoryView>
   late final _tabs = TabController(length: 3, vsync: this);
 
   @override
-  void initState() {
-    super.initState();
-    final bloc = context.read<HealthHistoryBloc>();
-    if (bloc.state.status == HealthHistoryStatus.initial) {
-      bloc.add(const LoadHealthHistoryEvent());
-    }
-  }
-
-  @override
   void dispose() {
     _tabs.dispose();
     super.dispose();
@@ -54,6 +46,7 @@ class _HealthHistoryViewState extends State<_HealthHistoryView>
     final finished = bloc.stream.firstWhere(
       (state) =>
           state.status != HealthHistoryStatus.loading && !state.refreshing,
+      orElse: () => bloc.state,
     );
     bloc.add(const LoadHealthHistoryEvent(silent: true));
     await finished;
